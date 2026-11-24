@@ -121,7 +121,7 @@ const RULESTRINGS = {
     "Vote 4/5": "B4678/S35678",
     "Lifeguard 1": "B48/S234",
     "Rings n Slugs": "B56/S14568",
-    "Vote": "B5678/S45678",
+    "Vote": "B5678/S45678"
 }; const PARSE_RULESTRING = (rulestring) => {
     rulestring = rulestring.toUpperCase();
     const sIndex = rulestring.indexOf("S");
@@ -265,7 +265,8 @@ class GridRenderer {
         const mouseGridPos = eng.mouseToWorld();
         this.drawText(`cam: (${eng.cameraPos.x.toFixed(0)}, ${eng.cameraPos.y.toFixed(0)})`, 0, 0)
         this.drawText(`mouse: (${mouseGridPos.x}, ${mouseGridPos.y})`, 0, this.pixelsToScaled(0, GridRenderer.TEXT_SIZE+10).y)
-        this.drawText(`step interval: ${formatSeconds(eng.stepInterval)}`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*2).y)
+        this.drawText(`step interval: ${eng.stepInterval > 0 ? formatSeconds(eng.stepInterval) : "instant"}`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*2).y)
+        if(eng.paused) this.drawText(`PAUSED`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*3.5).y)
 
         this.drawText(`${eng.currentRulestring[0]}`, 0.5-this.pixelsToScaled(GridRenderer.TEXT_SIZE/2, 0).x, 0, "center")
         this.drawText(`${eng.currentRulestring[3] ?? "Custom"}`, 0.5-this.pixelsToScaled(GridRenderer.TEXT_SIZE/2, 0).x, this.pixelsToScaled(0, GridRenderer.TEXT_SIZE+10).y, "center")
@@ -370,7 +371,7 @@ class Automaton {
                 }
                 case "ArrowDown": 
                 case "ArrowLeft": {
-                    if(this.stepInterval > 10) this.stepInterval -= 10; 
+                    if(this.stepInterval > 0) this.stepInterval -= 10; 
                     break;
                 }
                 case "c": {
@@ -382,7 +383,8 @@ class Automaton {
                     break;
                 }
                 case "u": {
-                    const rs = prompt("new rulestring");
+                    const rs = prompt("new rulestring \n(format is \n'B[# of neighbors to be born]/S[# of neighbors to survive]',\n example is game of life: 'B3/S23')");
+                    if(rs == "" || null) return;
                     const p = PARSE_RULESTRING(rs)
 
                     if(p == null) alert("invalid rulestring")
@@ -547,7 +549,7 @@ class Automaton {
         this._previousElapsed = elapsed;
         if(!this.paused) this.accumulator += delta * 1000;
     
-        if (this.accumulator >= this.stepInterval) {
+        if (this.accumulator >= this.stepInterval && !this.paused) {
             this.update();
             this.accumulator -= this.stepInterval;
         }
