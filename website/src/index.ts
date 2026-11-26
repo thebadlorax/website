@@ -1357,6 +1357,10 @@ const server = Bun.serve({
             else return corsResponse(Bun.file("src/pages/error.html"), { status: 404, headers: { "Content-Type": "text/html" } });
           }
 
+          case "/counterbottom": {
+            return corsResponse(Bun.file("src/pages/counterbottom/index.html"), { headers: { "Content-Type": "text/html" } })
+          }
+
           case "/archive": return corsResponse(Bun.file("src/pages/archive.html"), { headers: { "Content-Type": "text/html" } }); 
 
           case "/mini/particles": return corsResponse(Bun.file("src/pages/mini/particles/particles.html"), { headers: { "Content-Type": "text/html" } }); 

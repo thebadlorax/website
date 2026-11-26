@@ -265,7 +265,7 @@ class GridRenderer {
         const mouseGridPos = eng.mouseToWorld();
         this.drawText(`cam: (${eng.cameraPos.x.toFixed(0)}, ${eng.cameraPos.y.toFixed(0)})`, 0, 0)
         this.drawText(`mouse: (${mouseGridPos.x}, ${mouseGridPos.y})`, 0, this.pixelsToScaled(0, GridRenderer.TEXT_SIZE+10).y)
-        this.drawText(`step interval: ${eng.stepInterval > 0 ? formatSeconds(eng.stepInterval) : "instant"}`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*2).y)
+        this.drawText(`step interval: ${eng.stepInterval > 0 ? formatSeconds(eng.stepInterval) : "uncapped"}`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*2).y)
         if(eng.paused) this.drawText(`PAUSED`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*3.5).y)
 
         this.drawText(`${eng.currentRulestring[0]}`, 0.5-this.pixelsToScaled(GridRenderer.TEXT_SIZE/2, 0).x, 0, "center")

@@ -4,7 +4,7 @@
  * copyright 2026
 */
 
-// DICK (Dynamic Interactive ClicK-based) Engine
+// DICK (Dynamically Interactive ClicK-based) Engine
 
 /* TODO:
  * compress settings portion of the save file
