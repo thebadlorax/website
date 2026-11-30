@@ -5,7 +5,7 @@
  * copyright 2026
 */
 
-import { Engine, EngineSettings } from "./engine.js";
+import { ArcadeEngine, EngineSettings } from "./engine.js";
 import { getApiLink } from "../common.js";
 
 export class Loader {
@@ -123,7 +123,7 @@ export class Window {
         const ry = this.getRenderY(camera);
         this.UIElements.forEach(e => {
             if(!e.visible) return;
-            if(Engine.rectanglesIntersect(mx-5, my-5, 10, 10, rx+e.x,ry+e.y, e.w, e.h)) {
+            if(ArcadeEngine.rectanglesIntersect(mx-5, my-5, 10, 10, rx+e.x,ry+e.y, e.w, e.h)) {
                 e.onclick();
             }
         })
@@ -386,7 +386,7 @@ export class Renderer {
                 if(this.engine.debug.level_editor.active) {
                     const sr = this.engine.debug.level_editor.multiselect.selection_rect;
                     if(sr != null) {
-                        let inside_selection = Engine.rectanglesIntersect(c, r, 1, 1, sr.x, sr.y, sr.w+1, sr.h+1)
+                        let inside_selection = ArcadeEngine.rectanglesIntersect(c, r, 1, 1, sr.x, sr.y, sr.w+1, sr.h+1)
                         if(inside_selection) {
                             this.ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
                             this.ctx.fillRect(x, y, tsize, tsize);
@@ -958,7 +958,7 @@ export class Menu {
         });
     }
 
-    onclick() {
+    onclick(eng) {
         if( this.renderer.engine.keyboard.waiting) return;
         const mx = this.renderer.engine.keyboard.mouseX;
         const my = this.renderer.engine.keyboard.mouseY;
@@ -976,7 +976,7 @@ export class Menu {
                     "h": mh * e.h
                 }
                 if(!e.visible || (e.onclick == null && e.type != "slider" && !e.data.draggable)) return;
-                if(Engine.rectanglesIntersect(mx-5, my-5, 10, 10, rx+pos.x,ry+pos.y, pos.w, pos.h)) {
+                if(ArcadeEngine.rectanglesIntersect(mx-5, my-5, 10, 10, rx+pos.x,ry+pos.y, pos.w, pos.h)) {
                     if(e.type == "slider") {
                         e.dragging = true;
                         e.setSliderFromMouse(mx);
@@ -985,7 +985,7 @@ export class Menu {
                             e.dragging = true;
                             e.data.dragPoint = [mx-(rx+pos.x) , my-(ry+pos.y)];
                         }
-                        if(e.onclick != null) e.onclick();
+                        if(e.onclick != null) e.onclick(eng);
                     }
                     
                 }
@@ -1067,11 +1067,15 @@ export class MenuRegistry {
             em.renderer.closeMenu();
             close_menu();
             em.renderer.openMenu(this.MENUS.main_menu);
-            document.title = "main menu"
+            if(!ArcadeEngine.IS_IN_GARDEN) document.title = "main menu"
         }
-        let ehb = em.createUIElement(0.05, 0.9, 0.9, 0.07, "textbutton", {"text":"exit to homepage"})
-        ehb.onclick = () => {
-            if(confirm("are you sure")) window.location.href = "/archive";
+        let ehb = em.createUIElement(0.05, 0.9, 0.9, 0.07, "textbutton", {"text":`exit${ArcadeEngine.IS_IN_GARDEN ? "" : " to homepage"}`})
+        ehb.onclick = (eng) => {
+            if(ArcadeEngine.IS_IN_GARDEN) {
+                eng.exit();
+            } else {
+                if(confirm("are you sure")) eng.exit();
+            }
         };
         let fb = em.createUIElement(0.05, 0.7, 0.9, 0.07, "textbutton", {"text":"forfeit","bg_color": "red"});
         fb.visible = false;
@@ -1373,7 +1377,7 @@ export class MenuRegistry {
             "block_esc": true
         };
         mm.visible = false;
-        mm.createUIElement(0.45, 0.05, 0.1, 0.1, "text", {"text":"game name","fontSize":"80"});
+        mm.createUIElement(0.45, 0.05, 0.1, 0.1, "text", {"text":ArcadeEngine.IS_IN_GARDEN ? "treefery's adventures" : "game name","fontSize":"80"});
         let spb = mm.createUIElement(0.225, 0.3, 0.25, 0.1, "textbutton", {"text":"singleplayer","bg_color": "rgba(0, 255, 0, 1)","fontSize":"20"})
         const handlePerfTest = async () => {
             let settings = EngineSettings.defaultSettings.high
@@ -1442,15 +1446,18 @@ export class MenuRegistry {
                 await em.renderer.engine.settings.modifySetting("fp", false);
                 this.setup();
             }
-            document.title = "game name"
+            document.title = "treefery's adventures"
             em.renderer.closeMenu();
         }
         let mpb = mm.createUIElement(0.525, 0.3, 0.25, 0.1, "textbutton", {"text":"multiplayer (wip)","fg_color":"rgba(128, 128, 128, 0.8)","fontSize":"20"})
         let bb = mm.createUIElement(0.375, 0.45, 0.25, 0.1, "textbutton", {"text":"exit","bg_color": "rgba(180, 0, 0, 0.65)","fontSize":"20"})
-        bb.onclick = async () => {
-            window.location.href = "/archive"
+        bb.onclick = async (eng) => {
+            eng.exit()
         }
-        const v = Engine.getVersion();
-        mm.createUIElement(0, 0.92, 0.08, 0.1, "text", {"text":`v${v[0]}.${v[1]}.${v[2]}`,"fontSize":"25"});
+
+        if(!ArcadeEngine.IS_IN_GARDEN) {
+            const v = ArcadeEngine.getVersion();
+            mm.createUIElement(0, 0.92, 0.08, 0.1, "text", {"text":`v${v[0]}.${v[1]}.${v[2]}`,"fontSize":"25"});
+        }
     };
 };

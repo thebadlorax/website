@@ -6,7 +6,7 @@
 */
 
 import { clamp } from "../common.js";
-import { Engine } from "./engine.js";
+import { ArcadeEngine } from "./engine.js";
 
 export class Card {
     static getSize() {
@@ -1097,7 +1097,7 @@ export class CombatManager {
             const y1 = padding+((size+padding)*Math.floor(a/cols));
             const x1 = padding+((size+padding)*a)-(((size+padding)*cols)*Math.floor(a/cols));
 
-            if(Engine.rectanglesIntersect(x, y, 10, 10, x1, y1, size, size)) {
+            if(ArcadeEngine.rectanglesIntersect(x, y, 10, 10, x1, y1, size, size)) {
                 b.onClick();
             }
         }
@@ -1106,7 +1106,7 @@ export class CombatManager {
         if (this.debug.path_active) {
             const cb = this.getCombatBox();
 
-            if(Engine.rectanglesIntersect(this.engine.keyboard.mouseX, this.engine.keyboard.mouseY, 10, 10, cb.x, cb.y, cb.w, cb.h)) {
+            if(ArcadeEngine.rectanglesIntersect(this.engine.keyboard.mouseX, this.engine.keyboard.mouseY, 10, 10, cb.x, cb.y, cb.w, cb.h)) {
                 const x = this.engine.keyboard.mouseX - cb.x;
                 const y = this.engine.keyboard.mouseY - cb.y;
             
@@ -1759,7 +1759,7 @@ export class CombatManager {
                 
                 const cx = pos.x - (card_size.w / 2);
                 const cy = pos.y - (card_size.h / 2);
-                if(Engine.rectanglesIntersect(x-5, y-5, 10, 10, cx, cy, card_size.w, card_size.h)) {
+                if(ArcadeEngine.rectanglesIntersect(x-5, y-5, 10, 10, cx, cy, card_size.w, card_size.h)) {
                     let is_usable = c.isTurn(this.turn);
                     if(is_usable) {
                         this.card_rendering.dragged_card = c;
@@ -1778,7 +1778,7 @@ export class CombatManager {
 
             if(this.card_rendering.dragged_card == null) {
                 this.card_rendering.cards.forEach(c => {
-                    if(Engine.rectanglesIntersect(
+                    if(ArcadeEngine.rectanglesIntersect(
                         x-5, y-5, 10, 10,
                         box.x + c.x,
                         box.y + c.y,
@@ -1940,7 +1940,7 @@ export class CombatManager {
                 this.card_rendering.drag_point[1]
             );
 
-            let in_box = Engine.rectanglesIntersect(dcx+cb.x, dcy+cb.y, card_size.w, card_size.h, 
+            let in_box = ArcadeEngine.rectanglesIntersect(dcx+cb.x, dcy+cb.y, card_size.w, card_size.h, 
                 cb.x,
                 cb.y,
                 cb.w,
@@ -2079,7 +2079,7 @@ export class CombatManager {
                     
                     const cx = pos.x - (card_size.w / 2);
                     const cy = pos.y - (card_size.h / 2);
-                    if(Engine.rectanglesIntersect(this.engine.keyboard.mouseX-5, this.engine.keyboard.mouseY-5, 10, 10, cx, cy, card_size.w, card_size.h)) {
+                    if(ArcadeEngine.rectanglesIntersect(this.engine.keyboard.mouseX-5, this.engine.keyboard.mouseY-5, 10, 10, cx, cy, card_size.w, card_size.h)) {
                         let is_usable = c.isTurn(this.turn);
                         if(is_usable) {
                             document.body.style.cursor = "grab";
@@ -2460,14 +2460,14 @@ export class Projectile {
         if(this.combat.combat_active) {
             if(this.combat.turn == 0) {
                 if(
-                    Engine.rectanglesIntersect(hb.x, hb.y, hb.w, hb.h, 
+                    ArcadeEngine.rectanglesIntersect(hb.x, hb.y, hb.w, hb.h, 
                     this.combat.player.x, this.combat.player.y, this.combat.player.size.w, this.combat.player.size.h)
                 ) {
                     this.combat.player.onProjectileCollision(this);
                 }
             } else {
                 if(
-                    Engine.rectanglesIntersect(hb.x, hb.y, hb.w, hb.h, 
+                    ArcadeEngine.rectanglesIntersect(hb.x, hb.y, hb.w, hb.h, 
                     this.combat.scenario.x, this.combat.scenario.y, this.combat.scenario.size.w, this.combat.scenario.size.h)
                 ) {
                     this.combat.scenario.onProjectileCollision(this);

@@ -6,9 +6,6 @@
 
 // ripped the sand simulation and converted it into a grid based automato
 
-// todo:
-// * add custom rule manager? (like automaton rules, maybe through user json?)
-
 import { Vector } from "../maths.js";
 import { countLetterInString } from "../mini-common.js";
 import { formatSeconds } from "../../common.js";
@@ -162,7 +159,7 @@ const RULESTRINGS = {
     survive.forEach(n => sString += n);
 
     return `B${bString}/S${sString}`;
-}
+};
 
 class GridRenderer {
     static TEXT_SIZE = 30;
@@ -509,11 +506,11 @@ class Automaton {
     
         for (const key of this.grid) {
             const [x, y] = key.split(",").map(Number);
-    
+
             for (let dy = -1; dy <= 1; dy++) {
                 for (let dx = -1; dx <= 1; dx++) {
                     if (dx === 0 && dy === 0) continue;
-    
+
                     const neighborKey = `${x + dx},${y + dy}`;
                     counts.set(neighborKey,(counts.get(neighborKey) || 0) + 1);
                 }

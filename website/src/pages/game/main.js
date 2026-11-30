@@ -5,7 +5,7 @@
  * copyright 2026
 */
 
-import { Engine } from "./engine.js";
+import { ArcadeEngine } from "./engine.js";
 import { getApiLink } from "../common.js";
 
 const user = JSON.parse(window.localStorage.getItem("user"));
@@ -19,7 +19,7 @@ d = await d.json();
 console.log(d)
 
 
-const engine = new Engine(d);
+const engine = new ArcadeEngine(d);
 
 function start() {
     const canvas = document.createElement("canvas");

@@ -526,7 +526,7 @@ export class mat4 {
         let b9 = a30 * b2 - a31 * b1 + a32 * b0;
 
         return a13 * b6 - a03 * b7 + a33 * b8 - a23 * b9;
-     }
+    }
 
     static multiply(out, a, b) {
         const a00 = a[0];  const a01 = a[1];  const a02 = a[2];  const a03 = a[3];
@@ -534,10 +534,10 @@ export class mat4 {
         const a20 = a[8];  const a21 = a[9];  const a22 = a[10]; const a23 = a[11];
         const a30 = a[12]; const a31 = a[13]; const a32 = a[14]; const a33 = a[15];
 
-        const b0 = b[0];
-        const b1 = b[1];
-        const b2 = b[2];
-        const b3 = b[3];
+        let b0 = b[0];
+        let b1 = b[1];
+        let b2 = b[2];
+        let b3 = b[3];
         out[0] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
         out[1] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
         out[2] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
@@ -1161,5 +1161,5 @@ export class mat4 {
         ); 
     }
 
-    static toString(a) { return `mat2(${a[0]}, ${a[1]}, ${a[2]}, ${a[3]} ${a[4]},  ${a[5]},  ${a[6]},  ${a[7]},  ${a[8]},  ${a[9]},  ${a[10]},  ${a[11]},  ${a[12]},  ${a[13]},  ${a[14]} ${a[15]})` }
+    static toString(a) { return `mat4(${a[0]}, ${a[1]}, ${a[2]}, ${a[3]} ${a[4]},  ${a[5]},  ${a[6]},  ${a[7]},  ${a[8]},  ${a[9]},  ${a[10]},  ${a[11]},  ${a[12]},  ${a[13]},  ${a[14]} ${a[15]})` }
 }

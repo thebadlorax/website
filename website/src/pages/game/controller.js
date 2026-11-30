@@ -9,18 +9,19 @@ export class Keyboard {
     _keys = {};
     _key_functions = {};
     mouseX = 0; mouseY = 0;
-    constructor() {
+    constructor(ac) {
+        this.ac = ac;
         document.addEventListener("mousemove", e => {
             this.mouseX = e.clientX; this.mouseY = e.clientY;
-        })
-        window.addEventListener('keydown', this._onKeyDown.bind(this));
-        window.addEventListener('keyup', this._onKeyUp.bind(this));
+        }, { signal: ac.signal })
+        window.addEventListener('keydown', this._onKeyDown.bind(this), { signal: ac.signal });
+        window.addEventListener('keyup', this._onKeyUp.bind(this), { signal: ac.signal });
 
         window.addEventListener("blur", () => {
             for (const key in this._keys) {
                 this._keys[key] = false;
             }
-        });
+        }, { signal: ac.signal });
 
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) {
@@ -28,7 +29,7 @@ export class Keyboard {
                     this._keys[key] = false;
                 }
             }
-        });
+        }, { signal: ac.signal });
 
         this.waiting = false;
     };

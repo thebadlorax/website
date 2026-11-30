@@ -12,6 +12,8 @@
  * move sprite init out of setupSprites() / init() and into sceneData
  * maybe start splitting stuff into multiple files
  * make it so effects can wait until a promise is completed, so saves can have an actual loading screen instead of just swapping in view
+ * 
+ * link arcade save cycle w/ main save cycle / integrate saves
 */
 
 /* IDEAS:
@@ -43,6 +45,7 @@ import {
 } from "../mini/mini-common.js";
 import { Vector, Maths, Rect2D, PhysicsContext2D, PhysicsSquare2D, getSquareAsVertices, getRandomPointInRect } from "../mini/maths.js";
 import { getApiLink, clamp, formatSeconds, formatNumber, checkIfDisabled } from "../common.js";
+import { ArcadeEngine } from "../game/engine.js";
 
 if(window.localStorage.getItem("user") == null) {
     alert("make an account");
@@ -842,6 +845,10 @@ class Save {
 }
 
 // DATA
+/* placeholders:
+ * $$$[placeholder]$$$
+ * name -> display name
+*/
 const ALL_DIALOGUE = {
     "shopkeep": {
         "idle": [
@@ -1400,6 +1407,16 @@ const sceneData = {
                 eng.spriteMap.overwrite_door.anim.changeAnim("right"); 
             }).withExitFn((eng) => { eng.spriteMap.overwrite_door.anim.resetAndChangeAnim("idle") })
         ]
+    },
+    "arcade-playing": {
+        "renderFn": (eng) => {
+            const ctx = eng.ctx;
+            const bb = eng.getBoundingBox();
+    
+            ctx.drawImage(eng.arcade_game.canvas, 0, 0, window.innerWidth, window.innerHeight);
+        },
+        "clickboxes": [],
+        "fullscreen": true
     }
 }
 
@@ -1588,13 +1605,26 @@ class Engine {
         this.ctx.imageSmoothingEnabled = false;
         this.refreshBounds();
         await this.initIndexedDB();
-        this.keyboard.listenForEvents(["Space", "KeyS", "KeyC", "KeyD", "KeyU", "KeyP"]);
+        this.keyboard.listenForEvents(["Space", "KeyS", "KeyC", "KeyD", "KeyU", "KeyP", "KeyA"]);
         this.keyboard.setFunctionOnKeyPress("Space", () => {
             if(this.data.scene != "garden") return;
             this.toggleHands();
         })
 
+        this.keyboard.setFunctionOnKeyPress("KeyA", async () => {
+            if(this.arcade_game.active) return;
+            if(!this.arcade_game.ran) {
+                this.arcade_game.engine.setKeybinds();
+                this.arcade_game.engine.resetControls();
+                this.arcade_game.engine.beginUpdating();
+            }
+            this.arcade_game.active = true;
+            this.swapScenes("arcade-playing", () => {
+                document.title = "treefery's adventures"
+            })
+        });
         this.keyboard.setFunctionOnKeyPress("KeyS", async () => {
+            if(this.arcade_game.active) return;
             try {
                 if(performance.now()-this.data.lastSavePerf < Engine.SAVE_COOLDOWN) {
                     this.spawnNotification("wait a little bit", `you're on cooldown pal`, 1*1000, { "color": "rgba(155, 40, 40, 1)"});
@@ -1616,17 +1646,21 @@ class Engine {
             }
         })
         this.keyboard.setFunctionOnKeyPress("KeyC", async () => {
+            if(this.arcade_game.active) return;
             this.dirt.simulation.resetArrays();
             this.dirt.timeout_timer = 5;
         });
         this.keyboard.setFunctionOnKeyPress("KeyP", async () => {
+            if(this.arcade_game.active) return;
             this.data.timePaused = !this.data.timePaused;
         })
         this.keyboard.setFunctionOnKeyPress("KeyD", async () => {
+            if(this.arcade_game.active) return;
             this.data.showClickboxes = !this.data.showClickboxes;
         })
 
         this.keyboard.setFunctionOnKeyPress("KeyU", async () => {
+            if(this.arcade_game.active) return;
             this.update(prompt("seconds"));
         });
 
@@ -2098,6 +2132,8 @@ class Engine {
         this.globalClickboxes.push(cut_diagram_clickbox);
         this.data.promptObject.cutDiagramClickbox = cut_diagram_clickbox;
 
+        await this.arcadeInit();
+
         document.title = "the garden"
         console.log("finished initializing")
     }
@@ -2143,6 +2179,37 @@ class Engine {
         window.requestAnimationFrame(this.tick.bind(this));
     }
 
+    async arcadeInit() {
+        const arcade_canvas = document.createElement("canvas");
+        arcade_canvas.width = window.innerWidth;
+        arcade_canvas.height = window.innerHeight;
+        const arcade_ctx = arcade_canvas.getContext("2d");
+        arcade_ctx.webkitImageSmoothingEnabled = false;
+        arcade_ctx.mozImageSmoothingEnabled = false;
+        arcade_ctx.imageSmoothingEnabled = false;
+        const user = JSON.parse(window.localStorage.getItem("user"));
+        let d = await fetch(getApiLink("/archive/game/data/fetch"), { method: "POST", body: JSON.stringify({"name": user.account.name, "pass": user.account.pass})})
+        d = await d.json();
+        this.arcade_game = {
+            "engine": new ArcadeEngine(d),
+            "ran": false,
+            "canvas": arcade_canvas,
+            "ctx": arcade_ctx,
+            "active": false,
+        }
+        this.arcade_game.engine.run(arcade_ctx);
+        this.arcade_game.engine.exit = () => {
+            const eng = this.arcade_game.engine;
+            eng.abort_controller.abort()
+            eng.kill = true;
+
+            this.swapScenes("garden", async () => {
+                this.arcadeInit();
+            })
+        }
+        this.refreshTitle(this.data.scene);
+    }
+
     toggleHands() {
         if(this.data.promptObject.active) {
             if(!this.data.promptObject.canExit) return;
@@ -2173,6 +2240,7 @@ class Engine {
 
     openDialogue(data) {
         this.data.dialogue.data = data;
+        this.reformatDialogue();
         this.data.dialogue.line = 0;
         this.data.dialogue.active = true;
         this.data.dialogue.timer = 0;
@@ -2202,6 +2270,15 @@ class Engine {
         this.data.dialogue.active = false;
         this.setMovementBlocking(false);
         if(fn != null) await fn(this);
+    }
+    reformatDialogue() {
+        const user = JSON.parse(window.localStorage.getItem("user"));
+        const lines = this.data.dialogue.data.lines;
+        lines.forEach(l => {
+            console.log(l)
+            l.text = l.text.replaceAll("$$$name$$$", user.settings.display_name);
+        })
+        this.data.dialogue.data.lines = lines;
     }
 
     spawnNotification(title, subtitle, lifetime, opts = {
@@ -2412,7 +2489,7 @@ class Engine {
 
     refreshAntiAliasing() { this.setAntialiasing(this.save.settings[10]) }
     setAntialiasing(flag=true) {
-        const ctxs = [this.ctx, this.dirt.simulation.ctx, this.physics.ctx]
+        const ctxs = [this.ctx, this.dirt.simulation.ctx, this.physics.ctx, this.arcade_game.ctx]
         ctxs.forEach(ctx => {
             ctx.webkitImageSmoothingEnabled = flag;
             ctx.mozImageSmoothingEnabled = flag;
@@ -2425,8 +2502,8 @@ class Engine {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
 
-        this.dirt.canvas.width = window.innerWidth;
-        this.dirt.canvas.height = window.innerHeight;
+        this.arcade_game.canvas.width = canvas.width;
+        this.arcade_game.canvas.height = canvas.height;
 
         this.refreshBounds();
 
@@ -2451,12 +2528,13 @@ class Engine {
         }
     }
 
+    refreshTitle(newScene) { document.title = `the garden${newScene != "garden" ? ` - ${newScene}` : ""}` }
     swapScenes(newScene, onSwap=null, releaseHands=true, promise=null) {
         let e = this.applyScreenEffect("fadeOutIn", {"ms": this.save.settings[Save.settings_index.SCENE_TRANSITION_SPEED], "blackTime": 100, "promise": promise});
         this.data.blockClickboxes = true;
         e.onBlack = () => {
             this.data.scene = newScene;
-            document.title = `the garden${newScene != "garden" ? ` - ${newScene}` : ""}`
+            this.refreshTitle(newScene);
             this.refreshMovementArrows();
 
             if(this.data.hands.active && releaseHands) {
@@ -2736,7 +2814,7 @@ class Engine {
                 const enter = easeOutBack(enterT);
                 const exit = easeInBack(exitT);
     
-                const targetX = (bb.x + bb.w) - notifProperties.w + notifProperties.xPadding;
+                const targetX = (sceneData[this.data.scene].fullscreen ? window.innerWidth : (bb.x + bb.w)) - notifProperties.w + notifProperties.xPadding;
                 const targetY = bb.y + notifProperties.yPadding * (i + 1) + notifProperties.h * i;
                 const pos = Vector.two(targetX + (1 - enter) * notifProperties.w + exit * notifProperties.w, targetY);
     
@@ -2756,10 +2834,12 @@ class Engine {
             ctx.globalAlpha = 1;
         }
 
-        ctx.clearRect(0, 0, ctx.canvas.width, bb.y);
-        ctx.clearRect(0, bb.y + bb.h, ctx.canvas.width, ctx.canvas.height);
-        ctx.clearRect(0, bb.y, bb.x, bb.h);
-        ctx.clearRect(bb.x + bb.w, bb.y, ctx.canvas.width, bb.h);
+        if(!sceneData[this.data.scene].fullscreen) {
+            ctx.clearRect(0, 0, ctx.canvas.width, bb.y);
+            ctx.clearRect(0, bb.y + bb.h, ctx.canvas.width, ctx.canvas.height);
+            ctx.clearRect(0, bb.y, bb.x, bb.h);
+            ctx.clearRect(bb.x + bb.w, bb.y, ctx.canvas.width, bb.h);
+        }
 
         this.allSprites.filter(s => s.scene == this.data.scene && s.layer == 102).forEach(s => s.render(ctx, bb, this));
 
@@ -2791,9 +2871,12 @@ class Engine {
 
         const version_size = (parseInt(ctx.canvas.width) + parseInt(ctx.canvas.height)) * Engine.VERSION_OVERLAY_SIZE;
         ctx.font = `${version_size}px Jersey20`;
-        ctx.fillStyle = `rgba(255, 255, 255, ${Engine.VERSION_OVERLAY_OPACITY})`;
+        ctx.fillStyle = `rgba(${!sceneData[this.data.scene].fullscreen ? "255, 255, 255" : "45, 45, 45"}, ${sceneData[this.data.scene].fullscreen ? Engine.VERSION_OVERLAY_OPACITY * 3 : Engine.VERSION_OVERLAY_OPACITY})`;
         ctx.fillText(Engine.VERSION_TEXT, 10, ctx.canvas.height-10);
         if(this.data.save_information != null) ctx.fillText(`save ${this.save.settings[11] ? "C" : "L"}${this.data.save_information.selected_slot+1}`, 10, ctx.canvas.height-(version_size*2))
+        
+        /*ctx.font = `${version_size*1.25}px Jersey20`;
+        if(this.arcade_game.active) ctx.fillText(`in the arcade`, 10, ctx.canvas.height-(version_size*4))*/
 
         if(this.data.showClickboxes) {
             sceneData[this.data.scene].clickboxes.filter(c => c.active).forEach(c => {

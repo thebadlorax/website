@@ -119,7 +119,7 @@ export class Inventory {
     }
 }
 
-export class Engine {
+export class ArcadeEngine {
     static rectanglesIntersect(x1, y1, w1, h1, x2, y2, w2, h2) {
         if (x1 + w1 <= x2 || x2 + w2 <= x1) return false;
         if (y1 + h1 <= y2 || y2 + h2 <= y1) return false;
@@ -199,6 +199,8 @@ export class Engine {
         return await new Response(stream).text();
     };
 
+    static IS_IN_GARDEN = window.location.href.includes("garden")
+
     static getVersion() { return [0,0,1]; };
 
 
@@ -218,10 +220,11 @@ export class Engine {
         }
     };
     constructor(data) {
+        this.abort_controller = new AbortController();
         this.data = data;
         this.tick = this.tick.bind(this);
         this.loader = new Loader();
-        this.keyboard = new Keyboard();
+        this.keyboard = new Keyboard(this.abort_controller);
         this.map = new Map(this);
         this.map.importMapData(this.data.map);
         this.cards = new CardManager();
@@ -229,6 +232,8 @@ export class Engine {
         this.other_state = null;
         this.other_state_data = null;
         this.has_setup_handlers = false;
+
+        this.kill = false
     };
 
     load() { return this.data.assets.filter(b => b[1].includes(".png") || b[1].includes(".jpg")).map(b => this.loader.loadImage(b[0], b[1])) };
@@ -242,19 +247,24 @@ export class Engine {
         this.ctx.imageSmoothingEnabled = false; 
         this._previousElapsed = 0;
     
-        document.title = "loading assets"
+        if(!ArcadeEngine.IS_IN_GARDEN) document.title = "loading assets"
         var p = this.load();
         Promise.all(p).then(() => {
-            document.title = "initializing"
+            if(!ArcadeEngine.IS_IN_GARDEN) document.title = "initializing"
             this.init();
-            this.setupHTML();
-            document.title = "loaded"
-            window.requestAnimationFrame(this.tick);
-            document.title = "game name"
+            if(!ArcadeEngine.IS_IN_GARDEN) this.setupHTML();
+            if(!ArcadeEngine.IS_IN_GARDEN) document.title = "loaded"
+            if(!ArcadeEngine.IS_IN_GARDEN) this.beginUpdating();
+            
         });
     };
+    beginUpdating() {
+        //document.title = "main menu"
+        return window.requestAnimationFrame(this.tick);
+    }
 
     tick(elapsed) {
+        if(this.kill) return;
         window.requestAnimationFrame(this.tick);
 
         this.ctx.clearRect(0, 0, 512, 512);
@@ -536,13 +546,14 @@ export class Engine {
 
     setKeybinds() {
         if(!this.has_setup_handlers) {
+            const ac = this.abort_controller;
             window.addEventListener("resize", () => {
                 this._resize();
-            });
+            }, { signal: ac.signal });
     
             window.addEventListener("mousedown", (e) => {
                 if(this.other_state == "menu") {
-                    this.renderer.active_menu.onclick();
+                    this.renderer.active_menu.onclick(this);
                     return;
                 }
                 if(this.combat.in_combat) {
@@ -570,7 +581,7 @@ export class Engine {
                                 const x = centerX + offset * spacing - w / 2;
                                 const y = cH - (h * 1.1);
     
-                                if(Engine.rectanglesIntersect(mx-5, my-5, 10, 10, x, y, w, h)) {
+                                if(ArcadeEngine.rectanglesIntersect(mx-5, my-5, 10, 10, x, y, w, h)) {
                                     d.current_line = 0;
                                     const a = this.other_state_data;
                                     this.other_state_data.closeDialogueWindow(this);
@@ -613,7 +624,7 @@ export class Engine {
                         }
                     });
                 }
-            });
+            }, { signal: ac.signal });
     
             window.addEventListener("mouseup", (e) => {
                 if(this.other_state == "menu") {
@@ -635,7 +646,7 @@ export class Engine {
                     const rx = win.getRenderX(this.camera);
                     const ry = win.getRenderY(this.camera);
     
-                    let intersects = Engine.rectanglesIntersect(
+                    let intersects = ArcadeEngine.rectanglesIntersect(
                         mx, my, 10, 10,
                         rx, ry,
                         win.width,
@@ -650,7 +661,7 @@ export class Engine {
                     const layer_win = this.debug.level_editor.layer_subwindow;
                     const rx = layer_win.getRenderX(this.camera);
                     const ry = layer_win.getRenderY(this.camera);
-                    let intersects2 = Engine.rectanglesIntersect(
+                    let intersects2 = ArcadeEngine.rectanglesIntersect(
                         mx, my, 10, 10,
                         rx, ry,
                         layer_win.width,
@@ -668,7 +679,7 @@ export class Engine {
 
                 const sr = this.debug.level_editor.multiselect.selection_rect;
                 if(sr != null) {
-                    let inside_selection = Engine.rectanglesIntersect(tx, ty, 1, 1, sr.x, sr.y, sr.w+1, sr.h+1)
+                    let inside_selection = ArcadeEngine.rectanglesIntersect(tx, ty, 1, 1, sr.x, sr.y, sr.w+1, sr.h+1)
                     if(inside_selection) {
                         this.debug.level_editor.multiselect.selection_rect = null;
                         this.debug.level_editor.selected_window.visible = false;
@@ -721,11 +732,11 @@ export class Engine {
                     layer_win.x = clamp(wx-(m.tsize*3.35), 0, (m.rows*m.tsize)-(win.width*1.2))
                     layer_win.y = clamp(wy, 110, (m.cols*m.tsize)-(win.height*1.2))
                 }
-            });
+            }, { signal: ac.signal });
 
             this.ctx.canvas.addEventListener("contextmenu", (e) => {
                 e.preventDefault();
-            });
+            }, { signal: ac.signal });
 
             this.has_setup_handlers = true;
         };
@@ -785,8 +796,10 @@ export class Engine {
         let worldHeight = starting_area_data.rows * starting_area_data.tsize;
     
         const canvas = this.ctx.canvas;
-        canvas.width = wwidth;
-        canvas.height = wheight;
+        if(!ArcadeEngine.IS_IN_GARDEN) {
+            canvas.width = wwidth;
+            canvas.height = wheight;
+        }
         this.camera = new Camera(starting_area_data, canvas.width, canvas.height);
         this.renderer = new Renderer(this.ctx, this.camera, this);
         this._resize();
@@ -811,7 +824,7 @@ export class Engine {
     
         this.camera.follow(this.hero);
 
-        this.setKeybinds()
+        if(!ArcadeEngine.IS_IN_GARDEN) this.setKeybinds()
 
         this.data.cards.forEach(c => this.cards.cards.push(Card.fromJSON(c, this.loader)));
 
@@ -827,9 +840,8 @@ export class Engine {
 
         if(!this.settings.settings.smm) {
             this.renderer.openMenu(this.renderer.menus.main_menu);
-            document.title = "main menu"
         }
-        if(!this.settings.settings.scnw) {
+        if(!ArcadeEngine.IS_IN_GARDEN && !this.settings.settings.scnw) {
             let a = setInterval(() => {
                 console.log("DO NOT MESS AROUND IN HERE\nyou won't learn anything and my engine is too cool for you to understand\nalso if you fuck up your playerdata i can't help you")
             }, 30)
@@ -843,8 +855,10 @@ export class Engine {
     _resize() {
         const canvas = this.ctx.canvas;
     
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
+        if(!ArcadeEngine.IS_IN_GARDEN) {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        };
     
         this.camera.width = canvas.width;
         this.camera.height = canvas.height;
@@ -852,6 +866,10 @@ export class Engine {
         this.camera.worldWidth  = this.camera.map.cols * this.camera.map.tsize;
         this.camera.worldHeight = this.camera.map.rows * this.camera.map.tsize;
     };
+
+    exit() {
+        window.location.href = "/archive"
+    }
 
     update(delta) {
         if(this.other_state == "menu") {
@@ -875,7 +893,7 @@ export class Engine {
                             "h": mh * e.h
                         }
                         if(!e.visible || (e.onclick == null && e.type != "slider")) return;
-                        if(Engine.rectanglesIntersect(mx-5, my-5, 10, 10, rx+pos.x,ry+pos.y, pos.w, pos.h)) {
+                        if(ArcadeEngine.rectanglesIntersect(mx-5, my-5, 10, 10, rx+pos.x,ry+pos.y, pos.w, pos.h)) {
                             document.body.style.cursor = "pointer"
                         }
                     });
@@ -972,7 +990,7 @@ export class Engine {
                     const x = centerX + offset * spacing - w / 2;
                     const y = cH - (h * 1.1);
 
-                    if(Engine.rectanglesIntersect(mx-5, my-5, 10, 10, x, y, w, h)) {
+                    if(ArcadeEngine.rectanglesIntersect(mx-5, my-5, 10, 10, x, y, w, h)) {
                         document.body.style.cursor = "pointer";
                     }
                 });
@@ -1213,7 +1231,7 @@ export class Trigger {
         const tw = (this.w || 1) * tsize;
         const th = (this.h || 1) * tsize;
 
-        return Engine.rectanglesIntersect(
+        return ArcadeEngine.rectanglesIntersect(
             x - w / 2,
             y - h / 2,
             w,
@@ -1569,7 +1587,7 @@ export class EngineSettings {
             "skip_mm": false,
             "npca": true,
             "fss": 0.0,
-            "v": Engine.getVersion()
+            "v": ArcadeEngine.getVersion()
         },
         "low": {
             "ce": false,
@@ -1584,7 +1602,7 @@ export class EngineSettings {
             "skip_mm": false,
             "npca": true,
             "fss": 0.0,
-            "v": Engine.getVersion()
+            "v": ArcadeEngine.getVersion()
         }
     }
     static path() { return "settings"; }
@@ -1617,7 +1635,7 @@ export class EngineSettings {
     }
 
     isRecent() {
-        const v1 = Engine.getVersion();
+        const v1 = ArcadeEngine.getVersion();
         const v2 = this.settings.v;
         if(!v2) return false;
         return v1[0] == v2[0] && v1[1] == v2[1] && v1[2] == v2[2];

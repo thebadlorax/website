@@ -5,7 +5,7 @@
  * copyright 2026
 */
 
-import { Trigger, Engine, NPC } from "./engine.js";
+import { Trigger, ArcadeEngine, NPC } from "./engine.js";
 
 class MapData {
     data;
@@ -77,7 +77,7 @@ class MapData {
                     y = t.y + t.visual.offset.y;
                 }
             }
-            if(Engine.rectanglesIntersect(x, y, t.w, t.h, row, col, 1, 1)) l.push(t); 
+            if(ArcadeEngine.rectanglesIntersect(x, y, t.w, t.h, row, col, 1, 1)) l.push(t); 
         })
         return l;
     };

@@ -120,11 +120,11 @@ export function drawScene(gl, programInfo, buffers, texture, cubeRotation) {
         const offset = 0;
         gl.drawElements(gl.TRIANGLES, vertexCount, type, offset);
     }
-  }
+}
   
-  // Tell WebGL how to pull out the positions from the position
-  // buffer into the vertexPosition attribute.
-  function setPositionAttribute(gl, buffers, programInfo) {
+// Tell WebGL how to pull out the positions from the position
+// buffer into the vertexPosition attribute.
+function setPositionAttribute(gl, buffers, programInfo) {
     const numComponents = 3; // pull out 2 values per iteration
     const type = gl.FLOAT; // the data in the buffer is 32bit floats
     const normalize = false; // don't normalize

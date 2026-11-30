@@ -3,3 +3,9 @@
  * github: https://github.com/thebadlorax
  * copyright 2026
 */
+
+import { _Object } from "../../game/engine/object";
+
+class Renderer {
+    constructor() {}
+}
