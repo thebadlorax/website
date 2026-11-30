@@ -6,7 +6,7 @@
 */
 
 import { ArcadeEngine, EngineSettings } from "./engine.js";
-import { getApiLink } from "../common.js";
+import { getApiLink } from "../../common.js";
 
 export class Loader {
     images;
@@ -1067,15 +1067,10 @@ export class MenuRegistry {
             em.renderer.closeMenu();
             close_menu();
             em.renderer.openMenu(this.MENUS.main_menu);
-            if(!ArcadeEngine.IS_IN_GARDEN) document.title = "main menu"
         }
-        let ehb = em.createUIElement(0.05, 0.9, 0.9, 0.07, "textbutton", {"text":`exit${ArcadeEngine.IS_IN_GARDEN ? "" : " to homepage"}`})
+        let ehb = em.createUIElement(0.05, 0.9, 0.9, 0.07, "textbutton", {"text":`exit`})
         ehb.onclick = (eng) => {
-            if(ArcadeEngine.IS_IN_GARDEN) {
-                eng.exit();
-            } else {
-                if(confirm("are you sure")) eng.exit();
-            }
+            eng.exit();
         };
         let fb = em.createUIElement(0.05, 0.7, 0.9, 0.07, "textbutton", {"text":"forfeit","bg_color": "red"});
         fb.visible = false;
@@ -1260,8 +1255,8 @@ export class MenuRegistry {
             km.UIElements.filter(e => e.type == "textbutton").forEach(e => e.destroy());
             km.createUIElement(0.45, 0.01, 0.1, 0.1, "text", {"text":"keybinds","fontSize":"25"});
             km.renderer.engine.settings.binds.binds.forEach((b, index) => {
-                km.createUIElement(0.25, 0.11+(.0805*index), 0.1, 0.1, "text", {"text":b.name,"fontSize":"13"});
-                let button = km.createUIElement(0.6, 0.13+(.08*index), 0.3, 0.06, "textbutton", {"text":`${b.bind.name}`});
+                km.createUIElement(0.25, 0.09+(.0805*index), 0.1, 0.1, "text", {"text":b.name,"fontSize":"13"});
+                let button = km.createUIElement(0.6, 0.11+(.0805*index), 0.3, 0.06, "textbutton", {"text":`${b.bind.name}`});
                 button.onclick = () => {
                     if(km.renderer.engine.keyboard.waiting) return;
                     button.data.strokeColor = "cyan"
@@ -1377,7 +1372,7 @@ export class MenuRegistry {
             "block_esc": true
         };
         mm.visible = false;
-        mm.createUIElement(0.45, 0.05, 0.1, 0.1, "text", {"text":ArcadeEngine.IS_IN_GARDEN ? "treefery's adventures" : "game name","fontSize":"80"});
+        mm.createUIElement(0.45, 0.05, 0.1, 0.1, "text", {"text": ArcadeEngine.NAME, "fontSize":"80"});
         let spb = mm.createUIElement(0.225, 0.3, 0.25, 0.1, "textbutton", {"text":"singleplayer","bg_color": "rgba(0, 255, 0, 1)","fontSize":"20"})
         const handlePerfTest = async () => {
             let settings = EngineSettings.defaultSettings.high
@@ -1446,7 +1441,7 @@ export class MenuRegistry {
                 await em.renderer.engine.settings.modifySetting("fp", false);
                 this.setup();
             }
-            document.title = "treefery's adventures"
+            document.title = ArcadeEngine.NAME;
             em.renderer.closeMenu();
         }
         let mpb = mm.createUIElement(0.525, 0.3, 0.25, 0.1, "textbutton", {"text":"multiplayer (wip)","fg_color":"rgba(128, 128, 128, 0.8)","fontSize":"20"})
@@ -1455,9 +1450,7 @@ export class MenuRegistry {
             eng.exit()
         }
 
-        if(!ArcadeEngine.IS_IN_GARDEN) {
-            const v = ArcadeEngine.getVersion();
-            mm.createUIElement(0, 0.92, 0.08, 0.1, "text", {"text":`v${v[0]}.${v[1]}.${v[2]}`,"fontSize":"25"});
-        }
+        const v = ArcadeEngine.getVersion();
+        mm.createUIElement(0, 0, 0.08, 0.1, "text", {"text":`v${v[0]}.${v[1]}.${v[2]}`,"fontSize":"25"});
     };
 };

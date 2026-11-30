@@ -96,16 +96,16 @@ export class SinglePlayerServerConnection {
         if(packet.data.reason != undefined) {
             console.log(`error: ${packet.data}`)
         };
-        if(this.engine.settings.settings.lp) {
+        if(true || this.engine.settings.settings.lp) {
             console.log(`Recieved packet: \ntype:${packet.type}\ndata:${JSON.stringify(packet.data)}`);
         }
 
         switch(packet.type) {
             case "clearData": {
-                location.reload();
+                this.engine.reload();
             }
         }
     }
-    send(packet) { this.ws.send(packet.getFormatted()); }
+    send(packet) { console.log(packet); this.ws.send(packet.getFormatted()); }
 
 }

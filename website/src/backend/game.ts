@@ -71,10 +71,10 @@ export class SingleplayerConnection {
     protected id: string = generateRandomString(5);
     protected ws: ServerWebSocket<{ source: string }>;
     protected user: User | null = null;
-    protected auth: AuthorizationWizard = new AuthorizationWizard(new Database("database.json"));
+    protected auth: AuthorizationWizard;
 
     constructor(db: Database, ws: ServerWebSocket<{ source: string }> ) {
-        this.db = db; this.ws = ws;
+        this.db = db; this.ws = ws; this.auth = new AuthorizationWizard(db);
     }
 
     send(packet: Packet) {
@@ -115,7 +115,7 @@ export class SingleplayerConnection {
                     return;
                 };
                 const a = await this.db.fetch("game") ?? GameWizard.defaultGameData;
-                let x = a.player_data[this.user.account.id] ?? GameWizard.defaultPlayerData;
+                let x = structuredClone(a.player_data[this.user.account.id] ?? GameWizard.defaultPlayerData);
                 if(x.flags == undefined) x.flags = GameWizard.defaultPlayerData.flags
                 switch(packet.data.operation) {
                     case "set": {
@@ -167,7 +167,8 @@ export class SingleplayerConnection {
                 switch(packet.data.operation) {
                     case "all": {
                         const a = await this.db.fetch("game") ?? GameWizard.defaultGameData;
-                        delete a.player_data[this.user.account.id];
+                        const result = delete a.player_data[this.user.account.id];
+
                         this.db.modify("game", a);
                         this.send({
                             type: "clearData",

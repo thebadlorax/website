@@ -18,7 +18,7 @@ export class Database {
     public last_backup_time: number = 0;
     private cached: any = {};
     private dirty = false;
-    private updateInterval = 250;
+    private updateInterval = 50;
 
     constructor(path: string) {
         this.path = path;

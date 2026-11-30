@@ -11,8 +11,9 @@ import { Map } from "./map.js";
 import { downloadBlob, getValueInStorage, pickFile } from "./browser.js";
 import { Card, CardManager, CombatManager } from "./combat.js";
 import { SinglePlayerServerConnection } from "./connection.js";
+import { gzipCompressString, gzipDecompressString } from "../../mini/mini-common.js";
 
-import { clamp, getApiLink } from "../common.js";
+import { clamp, getApiLink } from "../../common.js";
 
 export class InventoryItem {
     constructor(data) {
@@ -202,6 +203,7 @@ export class ArcadeEngine {
     static IS_IN_GARDEN = window.location.href.includes("garden")
 
     static getVersion() { return [0,0,1]; };
+    static NAME = "treefery's adventures";
 
 
     debug = {
@@ -220,6 +222,7 @@ export class ArcadeEngine {
         }
     };
     constructor(data) {
+        console.log(data.player_data);
         this.abort_controller = new AbortController();
         this.data = data;
         this.tick = this.tick.bind(this);
@@ -247,21 +250,15 @@ export class ArcadeEngine {
         this.ctx.imageSmoothingEnabled = false; 
         this._previousElapsed = 0;
     
-        if(!ArcadeEngine.IS_IN_GARDEN) document.title = "loading assets"
         var p = this.load();
         Promise.all(p).then(() => {
-            if(!ArcadeEngine.IS_IN_GARDEN) document.title = "initializing"
             this.init();
-            if(!ArcadeEngine.IS_IN_GARDEN) this.setupHTML();
-            if(!ArcadeEngine.IS_IN_GARDEN) document.title = "loaded"
-            if(!ArcadeEngine.IS_IN_GARDEN) this.beginUpdating();
-            
         });
     };
     beginUpdating() {
         //document.title = "main menu"
         return window.requestAnimationFrame(this.tick);
-    }
+    };
 
     tick(elapsed) {
         if(this.kill) return;
@@ -790,16 +787,10 @@ export class ArcadeEngine {
 
         const starting_area_data = this.map.getMapData(`home`);
     
-        let wwidth = window.innerWidth; let wheight = window.innerHeight;
-    
         let worldWidth  = starting_area_data.cols * starting_area_data.tsize;
         let worldHeight = starting_area_data.rows * starting_area_data.tsize;
     
         const canvas = this.ctx.canvas;
-        if(!ArcadeEngine.IS_IN_GARDEN) {
-            canvas.width = wwidth;
-            canvas.height = wheight;
-        }
         this.camera = new Camera(starting_area_data, canvas.width, canvas.height);
         this.renderer = new Renderer(this.ctx, this.camera, this);
         this._resize();
@@ -824,8 +815,6 @@ export class ArcadeEngine {
     
         this.camera.follow(this.hero);
 
-        if(!ArcadeEngine.IS_IN_GARDEN) this.setKeybinds()
-
         this.data.cards.forEach(c => this.cards.cards.push(Card.fromJSON(c, this.loader)));
 
         this.data.player_data.inventory.items.forEach(i => {
@@ -841,24 +830,10 @@ export class ArcadeEngine {
         if(!this.settings.settings.smm) {
             this.renderer.openMenu(this.renderer.menus.main_menu);
         }
-        if(!ArcadeEngine.IS_IN_GARDEN && !this.settings.settings.scnw) {
-            let a = setInterval(() => {
-                console.log("DO NOT MESS AROUND IN HERE\nyou won't learn anything and my engine is too cool for you to understand\nalso if you fuck up your playerdata i can't help you")
-            }, 30)
-            setTimeout(() => {
-                clearInterval(a);
-                console.log("but if you wanna help me program pls i need a lackey")
-            }, 1000)
-        }
     };
 
     _resize() {
         const canvas = this.ctx.canvas;
-    
-        if(!ArcadeEngine.IS_IN_GARDEN) {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        };
     
         this.camera.width = canvas.width;
         this.camera.height = canvas.height;
@@ -869,6 +844,9 @@ export class ArcadeEngine {
 
     exit() {
         window.location.href = "/archive"
+    }
+    reload() {
+        location.reload();
     }
 
     update(delta) {
@@ -1569,6 +1547,199 @@ export class NPC extends _Object {
                 break;
             }
         }
+    }
+}
+
+class ArcadeSave {
+    static SETTINGS_INDEX = {
+        "CURSOR_EFFECTS": 0,
+        "DROP_SHADOWS": 1,
+        "BACKGROUND_TEXT": 2,
+        "BACKGROUND_TEXT_OPACITY_IN_COMBAT": 3,
+        "BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT": 4,
+        "CARD_HOVER_SCALE": 5,
+        "HAND_Y_OFFSET": 6,
+        "COMBAT_MISC_PERFORMANCE_IMPROVEMENTS": 7,
+        'NEEDS_PERFORMANCE_CHECK': 8,
+        "SKIP_MAIN_MENU": 9,
+        "NPC_ANIMATIONS": 10,
+        "FONT_SIZE_SCALING": 11
+    }; static SETTINGS_PRESETS = [
+        [ // high
+            true,
+            true,
+            true,
+            0.08,
+            0.14,
+            1,
+            0,
+            false,
+            true,
+            false,
+            true,
+            0.0
+        ],
+        [ // low
+            false,
+            false,
+            false,
+            0.08,
+            0.14,
+            1,
+            0,
+            false,
+            true,
+            false,
+            true,
+            0.0
+        ]
+    ];
+
+    static DEFAULT_KEYBINDS = [
+        {
+            "id": "walkLeft",
+            "name": "Walk Left",
+            "bind": {
+                "name": "a",
+                "code": "KeyA"
+            }
+        },
+        {
+            "id": "walkRight",
+            "name": "Walk Right",
+            "bind": {
+                "name": "d",
+                "code": "KeyD"
+            }
+        },
+        {
+            "id": "walkUp",
+            "name": "Walk Up",
+            "bind": {
+                "name": "w",
+                "code": "KeyW"
+            }
+        },
+        {
+            "id": "walkDown",
+            "name": "Walk Down",
+            "bind": {
+                "name": "s",
+                "code": "KeyS"
+            }
+        },
+        {
+            "id": "sprint",
+            "name": "Sprint",
+            "bind": {
+                "name": "Shift",
+                "code": "ShiftLeft"
+            }
+        },
+        {
+            "id": "active1",
+            "name": "Active 1",
+            "bind": {
+                "name": "Shift",
+                "code": "ShiftLeft"
+            }
+        },
+        {
+            "id": "active2",
+            "name": "Active 2",
+            "bind": {
+                "name": "Tab",
+                "code": "Tab"
+            }
+        },
+        {
+            "id": "active3",
+            "name": "Active 3",
+            "bind": {
+                "name": "Space",
+                "code": "Space"
+            }
+        },
+        {
+            "id": "activateLevelEditor",
+            "name": "Activate Level Editor",
+            "bind": {
+                "name": "m",
+                "code": "KeyM"
+            }
+        },
+        {
+            "id": "showGrid",
+            "name": "Show Tile Grid (hold)",
+            "bind": {
+                "name": "g",
+                "code": "KeyG"
+            }
+        },
+        {
+            "id": "openInventory",
+            "name": "Open Inventory",
+            "bind": {
+                "name": "Tab",
+                "code": "Tab"
+            }
+        },
+    ]; 
+
+    static _NEW_DEFAULT = () => { return new ArcadeSave(ArcadeEngine.getVersion(), ArcadeSave.SETTINGS_PRESETS[0], ArcadeSave.DEFAULT_KEYBINDS) };
+    constructor(version, settings, keybinds) {
+        this.version = version;
+        this.settings = settings;
+
+        this.binds = keybinds;
+    };
+
+    // keybinds
+    resetKeybinds() { this.binds = ArcadeSave.DEFAULT_KEYBINDS };
+    getBind(id) { return this.binds.find(b => b.id == id) };
+    updateBind(id, name, code) {
+        this.binds[this.binds.indexOf(this.binds.find(b => b.id == id))].bind = {
+            "name": name, "code": code
+        };
+    };
+
+    // utils
+    isCorrectVersion() {
+        const v1 = ArcadeEngine.getVersion();
+        const v2 = this.version;
+        if(!v2) return false;
+        return v1[0] == v2[0] && v1[1] == v2[1] && v1[2] == v2[2];
+    }
+
+    // serializing
+    _serializeBinds() {
+        return this.binds;
+    }
+    _deserializeBinds(data) {
+        this.binds = data;
+    }
+
+    _serializeSettings() {
+        return this.settings;
+    }
+    _deserializeSettings(data) {
+        this.settings = data;
+    }
+
+    async serialize() {
+        return await gzipCompressString(JSON.stringify({
+            "binds": this._serializeBinds(),
+            "settings": this._serializeSettings(),
+            "version": this.version
+        }));
+    };
+    static async fromSerialized(data) {
+        const json = JSON.parse(await gzipDecompressString(data));
+        const save = new ArcadeSave();
+        save._deserializeSettings(json.settings);
+        save._deserializeBinds(json.binds);
+        save.version = json.version;
+        return save;
     }
 }
 

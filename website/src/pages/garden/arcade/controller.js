@@ -98,7 +98,7 @@ export class Keybinds {
         {
             "id": "walkLeft",
             "name": "Walk Left",
-            "bind":{
+            "bind": {
                 "name": "a",
                 "code": "KeyA"
             }

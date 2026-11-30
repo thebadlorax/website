@@ -5,7 +5,7 @@
  * copyright 2026
 */
 
-import { clamp } from "../common.js";
+import { clamp } from "../../common.js";
 import { ArcadeEngine } from "./engine.js";
 
 export class Card {
@@ -299,7 +299,7 @@ export class CombatScenario {
         const p2 = pts[(i + 1) % n];
         const p3 = pts[(i + 2) % n];
     
-        return Engine.catmullRom(p0, p1, p2, p3, localT);
+        return ArcadeEngine.catmullRom(p0, p1, p2, p3, localT);
     }
     
     dodgingUpdate(delta) {
@@ -789,7 +789,7 @@ export class CombatManager {
                 dcy + card_size.h * 1.1
             );
 
-            let overlap = Engine.getRectangleOverlap(dcx, dcy, card_size.w, card_size.h, cbx, cby, cbs, cbs);
+            let overlap = ArcadeEngine.getRectangleOverlap(dcx, dcy, card_size.w, card_size.h, cbx, cby, cbs, cbs);
 
             if(!overlap) { this.card_rendering.dragged_card_in_box = false; return; };
 
@@ -849,7 +849,7 @@ export class CombatManager {
             dcy + card_size.h * 1.1
         );
 
-        let overlap = Engine.getRectangleOverlap(dcx, dcy, card_size.w, card_size.h, cbx, cby, cbs, cbs);
+        let overlap = ArcadeEngine.getRectangleOverlap(dcx, dcy, card_size.w, card_size.h, cbx, cby, cbs, cbs);
 
         if(!overlap) { this.card_rendering.dragged_card_in_box = false; return; };
 
@@ -1054,7 +1054,7 @@ export class CombatManager {
     
             for (let t = 0; t <= 1; t += 0.02) {
     
-                const p = Engine.catmullRom(p0, p1, p2, p3, t);
+                const p = ArcadeEngine.catmullRom(p0, p1, p2, p3, t);
     
                 const x = cb.x + p.x;
                 const y = cb.y + p.y;
@@ -1684,7 +1684,7 @@ export class CombatManager {
                 const boxes = this.getActiveSlots();
                 for(let x1 = 0; x1 < boxes.length; x1++) {
                     const b = boxes[x1];
-                    let o = Engine.getRectangleOverlap(b.x, b.y, b.w, b.h, x, y, 128, 128);
+                    let o = ArcadeEngine.getRectangleOverlap(b.x, b.y, b.w, b.h, x, y, 128, 128);
                     overlaps.push({"b": b, "i": x1, "o": o})
                 }
 

@@ -45,7 +45,7 @@ import {
 } from "../mini/mini-common.js";
 import { Vector, Maths, Rect2D, PhysicsContext2D, PhysicsSquare2D, getSquareAsVertices, getRandomPointInRect } from "../mini/maths.js";
 import { getApiLink, clamp, formatSeconds, formatNumber, checkIfDisabled } from "../common.js";
-import { ArcadeEngine } from "../game/engine.js";
+import { ArcadeEngine } from "./arcade/engine.js";
 
 if(window.localStorage.getItem("user") == null) {
     alert("make an account");
@@ -2198,15 +2198,17 @@ class Engine {
             "active": false,
         }
         this.arcade_game.engine.run(arcade_ctx);
-        this.arcade_game.engine.exit = () => {
+        const e = () => {
             const eng = this.arcade_game.engine;
             eng.abort_controller.abort()
             eng.kill = true;
 
             this.swapScenes("garden", async () => {
-                this.arcadeInit();
+                this.arcadeInit()
             })
         }
+        this.arcade_game.engine.exit = e
+        this.arcade_game.engine.reload = e
         this.refreshTitle(this.data.scene);
     }
 
