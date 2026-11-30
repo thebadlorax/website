@@ -4,8 +4,8 @@
  * copyright 2026
 */
 
-import { vec } from "./math/vector.js";
-import { Loader } from "../mini-common.js";
+import { vec } from "../math/vector.js";
+import { Loader } from "../../mini/mini-common.js";
 
 const imgWhiteToHex = (ctx, width, height, hexColor, tolerance = 30) => {
     const cleanHex = hexColor.replace('#', '');

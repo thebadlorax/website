@@ -205,7 +205,6 @@ export class ArcadeEngine {
     static getVersion() { return [0,0,1]; };
     static NAME = "treefery's adventures";
 
-
     debug = {
         "show_grid": false,
         "level_editor": {
@@ -236,7 +235,7 @@ export class ArcadeEngine {
         this.other_state_data = null;
         this.has_setup_handlers = false;
 
-        this.kill = false
+        this.kill = false;
     };
 
     load() { return this.data.assets.filter(b => b[1].includes(".png") || b[1].includes(".jpg")).map(b => this.loader.loadImage(b[0], b[1])) };
