@@ -5,120 +5,14 @@
  * copyright 2026
  */
 
-import { Keybinds, Keyboard } from "./controller.js";
+import { Keyboard } from "./controller.js";
 import { Loader, Camera, Window, Renderer, AnimationManager } from "./renderer.js";
 import { Map } from "./map.js";
-import { downloadBlob, getValueInStorage, pickFile } from "./browser.js";
+import { downloadBlob, pickFile } from "./browser.js";
 import { Card, CardManager, CombatManager } from "./combat.js";
-import { SinglePlayerServerConnection } from "./connection.js";
 import { gzipCompressString, gzipDecompressString } from "../../mini/mini-common.js";
 
-import { clamp, getApiLink } from "../../common.js";
-
-export class InventoryItem {
-    constructor(data) {
-        this.data = data.data;
-        this.type = data.type;
-    }
-}
-
-export class Inventory {
-    static countDigitsInNumber(num) {
-        return num.toString().length;
-      }
-
-    constructor(menu, engine) {
-        this.items = []; this.engine = engine;
-        this.menu = menu;
-        this.menu_data = {
-            "tab": 1
-        }
-    }
-
-    giveItems(items) { 
-        this.engine.conn.send(this.engine.conn.newPacket("addItems", {
-            "items": items
-        }))
-        items.forEach(item => {
-            if(item.type == "money") {
-                let i = this.items.find(i => i.type == "money")
-                if(!i) {
-                    this.items.push(item);
-                } else {
-                    i.data.amount += item.data.amount
-                }
-            } else {
-                this.items.push(item); 
-            }
-        })
-        this.resetMenu();
-    }
-
-    getAllCardIds() { 
-        const cards = this.items.filter(i => i.type == "card");
-        let card_ids = cards.map(c => c.data.id); 
-        return card_ids;
-    }
-
-    getUniqueCardIds() { return [...new Set(this.getAllCardIds())]; }
-
-    getCardCounts() {
-        let c = [];
-        const cards = this.getAllCardIds();
-        this.getUniqueCardIds().forEach(id => c.push({
-            "id": id,
-            "count": cards.map(c => c == id).length
-        }));
-        return c;
-    }
-
-    getCardCount(card_id) { return this.getCardCounts().find(c => c.id == card_id); }
-
-    getItems() { return this.items }
-
-    resetMenu() {
-        this.menu.UIElements = [];
-        this.menu.createUIElement(0.45, 0.01, 0.1, 0.1, "text", {"text":"inventory","fontSize":"25"});
-        /*let d = this.menu.createUIElement(0.6, 0.01, 0.1, 0.1, "textbutton", {"text":"debug","fontSize":"10"});
-        d.onclick = () => {
-            console.log(this)
-        }*/
-        const card_size = Card.getSize();
-
-        let b1 = this.menu.createUIElement(0.12, 0.01, 0.1, 0.1, "textbutton", {"text":"items","strokeColor": this.menu_data.tab == 0 ? "cyan" : "black"});
-        b1.onclick = () => { this.menu_data.tab = 0; this.resetMenu(); }
-        let b2 = this.menu.createUIElement(0.01, 0.01, 0.1, 0.1, "textbutton", {"text":"deck","strokeColor":  this.menu_data.tab == 1 ? "cyan" : "black"});
-        b2.onclick = () => { this.menu_data.tab = 1; this.resetMenu(); }
-        let skipped = 0;
-
-        switch(this.menu_data.tab) {
-            case 0: {
-                this.items.filter(i => i.type == "item").forEach((i, index) => {
-                    this.menu.createUIElement((0.01)+0.125*((index-skipped)-(8*Math.floor(index/7))), 0.15+(0.33*Math.floor(index/7)), 0.1, 0.1, "textbutton", {"text": `item:${i.data.id}`});
-                });
-                break;
-            }
-            case 1: {
-                let seen = {};
-                this.items.filter(i => i.type == "card").forEach(i => {
-                    if(seen[i.data.id] == undefined) seen[i.data.id] = 1;
-                    else seen[i.data.id] += 1
-                });
-                Object.keys(seen).forEach((i, index) => {
-                    const c = this.engine.combat.cardManager.getCardFromID(i);
-                    let ele = this.menu.createUIElement(0.01+(0.125*((index-skipped))-(8*Math.floor(index/7))), 0.15, 0.1, 0.25, "image", {"image":c.image});
-                    ele.data.draggable = true;
-                    let t = this.menu.createUIElement(0, 0.225, 0.1, 0.1, "text", {"text":`${seen[i]}x ${c.name}`,"fontSize":"10"});
-                    ele.appendChild(t);
-                });
-                break;
-            }
-        };
-
-        const money = this.items.find(i => i.type == "money") ?? {"data": {"amount": 0}}
-        this.menu.createUIElement(0.92-(Inventory.countDigitsInNumber(money.data.amount)*0.005), 0.01, 0.1, 0.1, "text", {"text":`$${money.data.amount}`,"fontSize":"25","fontColor": "green"});
-    }
-}
+import { clamp } from "../../common.js";
 
 export class ArcadeEngine {
     static rectanglesIntersect(x1, y1, w1, h1, x2, y2, w2, h2) {
@@ -203,7 +97,7 @@ export class ArcadeEngine {
     static IS_IN_GARDEN = window.location.href.includes("garden")
 
     static getVersion() { return [0,0,1]; };
-    static NAME = "treefery's adventures";
+    static NAME = "treffery's adventures";
 
     debug = {
         "show_grid": false,
@@ -221,12 +115,15 @@ export class ArcadeEngine {
         }
     };
     constructor(data) {
-        console.log(data.player_data);
         this.abort_controller = new AbortController();
         this.data = data;
         this.tick = this.tick.bind(this);
         this.loader = new Loader();
         this.keyboard = new Keyboard(this.abort_controller);
+
+        if(data.save) this.save = ArcadeSave.fromSerialized(this, data.save);
+        else this.save = ArcadeSave._NEW_DEFAULT(this);
+
         this.map = new Map(this);
         this.map.importMapData(this.data.map);
         this.cards = new CardManager();
@@ -517,13 +414,13 @@ export class ArcadeEngine {
         let export_button = this.debug.level_editor.selected_window.createUIElement(
             310, 310, 50, 50, "textbutton", {"text": "export", "fontSize": "20"}
         ); export_button.onclick = async () => {
-            let t = await Engine.gzipCompressString(JSON.stringify(this.map.constructMapData()));
+            let t = await ArcadeEngine.gzipCompressString(JSON.stringify(this.map.constructMapData()));
             downloadBlob(t, `${prompt("name your creation:") || "untitled"}.sav`, "text/plain");
         }; let import_button = this.debug.level_editor.selected_window.createUIElement(
             240, 310, 50, 50, "textbutton", {"text": "import", "fontSize": "20"}
         ); import_button.onclick = async () => {
             let f = await pickFile();
-            let t = JSON.parse(await Engine.gzipDecompressString(await f.text()));
+            let t = JSON.parse(await ArcadeEngine.gzipDecompressString(await f.text()));
             this.map.importMapData(t);
             this.hero.worldMove(this.hero.mapid);
             alert("imported")
@@ -747,8 +644,8 @@ export class ArcadeEngine {
     };
 
     resetControls() {
-        this.keyboard.listenForEvents(["Escape"].concat(this.settings.binds.binds.map(b => b.bind.code)));
-        this.keyboard.setFunctionOnKeyPress(this.settings.binds.getBind("activateLevelEditor").bind.code, () => {
+        this.keyboard.listenForEvents(["Escape"].concat(this.save.binds.map(b => b.bind.code)));
+        this.keyboard.setFunctionOnKeyPress(this.save.getBind("activateLevelEditor").bind.code, () => {
             if(this.combat.in_combat) return;
             if(this.other_state == "menu") return;
             if(this.debug.level_editor.first_open) {
@@ -761,26 +658,12 @@ export class ArcadeEngine {
             this.debug.level_editor.layer_subwindow.visible = false;
             this.debug.level_editor.info_subwindow.visible = false;
             this.debug.level_editor.tile_settings_subwindow.visible = false;
-        }); this.keyboard.setFunctionOnKeyPress(this.settings.binds.getBind("openInventory").bind.code, () => {
-            if(this.other_state != "menu") {
-                this.inventory.resetMenu();
-                this.renderer.openMenu(this.renderer.menus.inventory);
-            } else {
-                if(this.renderer.active_menu == this.renderer.menus.inventory) this.renderer.closeMenu();
-            }
-        });
+        }); 
 
         if(this.combat.in_combat) this.combat.resetKeybinds();
     };
 
     async init() {
-        this.settings = new EngineSettings(this.data.player_data.settings != undefined ? JSON.parse(this.data.player_data.settings) : null);
-        if(!this.settings.isRecent() && this.data.player_data.settings != undefined) {
-            alert("your settings will be reset because of a new update");
-            await this.settings._fullReset();
-        };
-        this.conn = new SinglePlayerServerConnection(this);
-        await this.conn.start();
         this.combat = new CombatManager(this.cards, this);
         this.resetControls();
 
@@ -793,8 +676,6 @@ export class ArcadeEngine {
         this.camera = new Camera(starting_area_data, canvas.width, canvas.height);
         this.renderer = new Renderer(this.ctx, this.camera, this);
         this._resize();
-
-        this.inventory = new Inventory(this.renderer.menus.inventory, this);
 
         this.setupLevelEditor();
 
@@ -816,19 +697,9 @@ export class ArcadeEngine {
 
         this.data.cards.forEach(c => this.cards.cards.push(Card.fromJSON(c, this.loader)));
 
-        this.data.player_data.inventory.items.forEach(i => {
-            this.inventory.items.push(i);
-        });
+        this.save.deck.forEach(c => this.cards.addToDeck(c));
 
-        this.data.player_data.deck.forEach(c => {
-            this.cards.addToDeck(c);
-        });
-
-        this.inventory.resetMenu();
-
-        if(!this.settings.settings.smm) {
-            this.renderer.openMenu(this.renderer.menus.main_menu);
-        }
+        if(!this.save.settings[ArcadeSave.SETTINGS_INDEX.SKIP_MAIN_MENU]) this.renderer.openMenu(this.renderer.menus.main_menu);
     };
 
     _resize() {
@@ -853,7 +724,7 @@ export class ArcadeEngine {
             this.camera.update();
             document.body.style.cursor = "default"; 
             this.renderer.active_menu.update(delta);
-            if(this.settings.settings.ce) {
+            if(this.save.settings[ArcadeSave.SETTINGS_INDEX.CURSOR_EFFECTS]) {
                 const mx = this.renderer.engine.keyboard.mouseX;
                 const my = this.renderer.engine.keyboard.mouseY;
                 const handleClick = (menu) => {
@@ -889,10 +760,10 @@ export class ArcadeEngine {
         if(this.state == "cutscene") return;
         var dirx = 0;
         var diry = 0;
-        if (this.keyboard.isDown(this.settings.binds.getBind("walkLeft").bind.code)) { dirx += -1; }
-        if (this.keyboard.isDown(this.settings.binds.getBind("walkRight").bind.code)) { dirx += 1; }
-        if (this.keyboard.isDown(this.settings.binds.getBind("walkUp").bind.code)) { diry += -1; }
-        if (this.keyboard.isDown(this.settings.binds.getBind("walkDown").bind.code)) { diry += 1; }
+        if (this.keyboard.isDown(this.save.getBind("walkLeft").bind.code)) { dirx += -1; }
+        if (this.keyboard.isDown(this.save.getBind("walkRight").bind.code)) { dirx += 1; }
+        if (this.keyboard.isDown(this.save.getBind("walkUp").bind.code)) { diry += -1; }
+        if (this.keyboard.isDown(this.save.getBind("walkDown").bind.code)) { diry += 1; }
 
         const space_down = this.keyboard.isDown("Space")
         this.renderer.windows.forEach(w => {
@@ -900,7 +771,7 @@ export class ArcadeEngine {
             w.pass_clicks_through = space_down
         })
 
-        this.debug.show_grid = this.keyboard.isDown(this.settings.binds.getBind("showGrid").bind.code);
+        this.debug.show_grid = this.keyboard.isDown(this.save.getBind("showGrid").bind.code);
 
         const triggers = this.hero.map.triggers;
         if(!this.debug.level_editor.active) {
@@ -910,14 +781,14 @@ export class ArcadeEngine {
         }
 
         this.renderer.sprites.forEach(s =>  s.anims.updateAnimations(delta))
-        if(this.settings.settings.npca) this.hero.map.getObjects().filter(o => o instanceof NPC).forEach(o => { if(o.anims != null) o.anims.updateAnimations(delta) })
+        if(this.save.settings[ArcadeSave.SETTINGS_INDEX.NPC_ANIMATIONS]) this.hero.map.getObjects().filter(o => o instanceof NPC).forEach(o => { if(o.anims != null) o.anims.updateAnimations(delta) })
        
-        this.hero.move(delta, dirx, diry, this.keyboard.isDown(this.settings.binds.getBind("sprint").bind.code) ? 500 : 250);
+        this.hero.move(delta, dirx, diry, this.keyboard.isDown(this.save.getBind("sprint").bind.code) ? 500 : 250);
         this.camera.update();
 
         document.body.style.cursor = "default"; 
         let mx = this.keyboard.mouseX; let my = this.keyboard.mouseY;
-        if(this.settings.settings.ce) {
+        if(this.save.settings[ArcadeSave.SETTINGS_INDEX.CURSOR_EFFECTS]) {
             let m = this.hero.map;
             let tsize = m.tsize;
             let tx = Math.floor((mx + this.camera.x) / tsize);
@@ -951,7 +822,7 @@ export class ArcadeEngine {
             const d = this.other_state_data.getDialogue();
             const in_conditonal = d.other_data.other_state == "conditional"
             if(!in_conditonal) { document.body.style.cursor = "pointer"; return; }
-            else if(this.settings.settings.ce) {
+            else if(this.save.settings[ArcadeSave.SETTINGS_INDEX.CURSOR_EFFECTS]) {
                 const cW = this.renderer.camera.width;
                 const cH = this.renderer.camera.height;
                 if(!d.other_data.state_data) return;
@@ -1324,21 +1195,21 @@ export class _Object {
         this.name = data.name;
         this.zindex = z; this.anims = null;
         this.tsize = null;
-        this.flags = {
-            ...this.data.flags
-        };
+        this.flags = {...this.data.flags};
         this.flags.active_anim = this.flags.active_anim ?? "idle";
+    }
+
+    refreshFlagsFromEngine() {
+        //if(this.engine.data.player_data.flags == undefined) this.engine.data.player_data.flags = {};
+        const f = (this.engine.save.flags.objects)[this.data.id];
+        if(!f) return;
+        
+        Object.entries(f).forEach(([k, v]) => this.flags[k] = v);
     }
 
     modifyFlag(name, val) {
         this.flags[name] = val;
-        this.engine.conn.send(this.engine.conn.newPacket("flag", {
-            "operation": "set",
-            "type": "object",
-            "id": this.data.id,
-            "name": name,
-            "value": val
-        }))
+        this.engine.save.modifyObjectFlag(this.data.id, name, val);
     }
 
     getWorldPos(engine) {
@@ -1354,14 +1225,8 @@ export class NPC extends _Object {
     constructor(data, engine, x, y, z) {
         super(data, engine, x, y, z); this.dialogues = data.dialogue;
         this.flags.speak_counter = 0; this.hovered = false;
-        
-        if(this.engine.data.player_data.flags == undefined) this.engine.data.player_data.flags = {};
-        const f = (this.engine.data.player_data.flags.objects ?? {})[this.data.id];
-        if(f != undefined) {
-            Object.entries(f).forEach(([k, v]) => {
-                this.flags[k] = v;
-            });
-        }
+
+        this.refreshFlagsFromEngine();
         
         this.draw_dialogue = false;
         this.active_dialogue = `interact${clamp(this.flags.speak_counter, 0, this.flags.max_interact_flag ?? 1000)}`;
@@ -1549,20 +1414,73 @@ export class NPC extends _Object {
     }
 }
 
-class ArcadeSave {
+export class Inventory {
+    static countDigitsInNumber(num) { return num.toString().length }
+
+    constructor(engine) {
+        this.engine = engine;
+        this.items = new Array();
+    }
+
+    giveItems(items) { 
+        items.forEach(item => {
+            switch(item.type) {
+                case "money": {
+                    let i = this.items.find(i => i.type == "money");
+                    if(i) i.data.amount += item.data.amount;
+                    else this.items.push(item);
+                    break;
+                }
+                default: this.items.push(item); 
+            }
+        })
+    }
+
+    getAllCardIds() { 
+        const cards = this.items.filter(i => i.type == "card");
+        let card_ids = cards.map(c => c.data.id); 
+        return card_ids;
+    }
+
+    getUniqueCardIds() { return [...new Set(this.getAllCardIds())]; }
+
+    getCardCounts() {
+        let c = new Array();
+        const cards = this.getAllCardIds();
+        this.getUniqueCardIds().forEach(id => c.push({
+            "id": id,
+            "count": cards.map(c => c == id).length
+        }));
+        return c;
+    }
+
+    getCardCount(card_id) { return this.getCardCounts().find(c => c.id == card_id); }
+
+    getItems() { return this.items }
+
+    serialize() {
+        return this.items;
+    }
+    static fromSerialized(engine, data) {
+        const inv = new Inventory(engine);
+        inv.items = data;
+    }
+}
+export class ArcadeSave {
     static SETTINGS_INDEX = {
         "CURSOR_EFFECTS": 0,
         "DROP_SHADOWS": 1,
         "BACKGROUND_TEXT": 2,
         "BACKGROUND_TEXT_OPACITY_IN_COMBAT": 3,
         "BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT": 4,
-        "CARD_HOVER_SCALE": 5,
+        "HAND_SIZE": 5,
         "HAND_Y_OFFSET": 6,
         "COMBAT_MISC_PERFORMANCE_IMPROVEMENTS": 7,
         'NEEDS_PERFORMANCE_CHECK': 8,
         "SKIP_MAIN_MENU": 9,
         "NPC_ANIMATIONS": 10,
-        "FONT_SIZE_SCALING": 11
+        "FONT_SIZE_SCALING": 11,
+        "SHOW_HITBOXES": 12
     }; static SETTINGS_PRESETS = [
         [ // high
             true,
@@ -1576,7 +1494,8 @@ class ArcadeSave {
             true,
             false,
             true,
-            0.0
+            0.0,
+            false
         ],
         [ // low
             false,
@@ -1590,7 +1509,8 @@ class ArcadeSave {
             true,
             false,
             true,
-            0.0
+            0.0,
+            false
         ]
     ];
 
@@ -1674,21 +1594,26 @@ class ArcadeSave {
                 "name": "g",
                 "code": "KeyG"
             }
-        },
-        {
-            "id": "openInventory",
-            "name": "Open Inventory",
-            "bind": {
-                "name": "Tab",
-                "code": "Tab"
-            }
-        },
+        }
     ]; 
 
-    static _NEW_DEFAULT = () => { return new ArcadeSave(ArcadeEngine.getVersion(), ArcadeSave.SETTINGS_PRESETS[0], ArcadeSave.DEFAULT_KEYBINDS) };
-    constructor(version, settings, keybinds) {
+    static DEFAULT_DECK = () => { return [0, 0, 1, 1, 2] }
+
+    static _NEW_DEFAULT = (engine) => { return new ArcadeSave(
+        engine, 
+        ArcadeEngine.getVersion(), 
+        ArcadeSave.SETTINGS_PRESETS[0], 
+        ArcadeSave.DEFAULT_KEYBINDS, 
+        ArcadeSave.DEFAULT_DECK(),
+        { "objects": {}, "global": { "enteredGame": false } }
+    )};
+    constructor(engine, version, settings, keybinds, deck, flags) {
         this.version = version;
         this.settings = settings;
+        this.inventory = new Inventory(engine);
+        this.engine = engine;
+        this.deck = deck;
+        this.flags = flags;
 
         this.binds = keybinds;
     };
@@ -1702,122 +1627,61 @@ class ArcadeSave {
         };
     };
 
+    // flags
+    modifyObjectFlag(id, name, val) {
+        if(!this.flags.objects[id]) this.flags.objects[id] = {};
+        this.flags.objects[id][name] = val;
+    };
+    modifyGlobalFlag(name, val) { this.flags.global[id][name] = val };
+
     // utils
     isCorrectVersion() {
         const v1 = ArcadeEngine.getVersion();
-        const v2 = this.version;
-        if(!v2) return false;
+        const v2 = this.version; if(!v2) return false;
         return v1[0] == v2[0] && v1[1] == v2[1] && v1[2] == v2[2];
+    };
+    resetSettingsToDefault() {
+        this.settings = ArcadeSave.SETTINGS_PRESETS[0], 
+        this.binds = ArcadeSave.DEFAULT_KEYBINDS
     }
 
-    // serializing
-    _serializeBinds() {
-        return this.binds;
-    }
-    _deserializeBinds(data) {
-        this.binds = data;
-    }
+    // serialization
+    _serializeBinds() { return this.binds };
+    _deserializeBinds(data) { this.binds = data };
 
-    _serializeSettings() {
-        return this.settings;
-    }
-    _deserializeSettings(data) {
-        this.settings = data;
-    }
+    _serializeSettings() { return this.settings };
+    _deserializeSettings(data) { this.settings = data };
+
+    _serializeDeck() { return this.deck };
+    _deserializeDeck(data) { this.deck = data; };
+
+    _serializeInventory() { return this.inventory.serialize() };
+    _deserializeInventory(data) { this.inventory = new Inventory.fromSerialized(this.engine, data) };
+
+    _serializeFlags() { return this.flags };
+    _deserializeFlags(data) { this.flags = data };
 
     async serialize() {
         return await gzipCompressString(JSON.stringify({
             "binds": this._serializeBinds(),
             "settings": this._serializeSettings(),
-            "version": this.version
+            "inventory": this._serializeInventory(),
+            "deck": this._serializeDeck(),
+            "flags": this._serializeFlags(),
+            "version": this.version,
         }));
     };
-    static async fromSerialized(data) {
+    static async fromSerialized(engine, data) {
+        const save = ArcadeSave._NEW_DEFAULT(engine);
+
         const json = JSON.parse(await gzipDecompressString(data));
-        const save = new ArcadeSave();
         save._deserializeSettings(json.settings);
         save._deserializeBinds(json.binds);
+        save._deserializeInventory(json.inventory);
+        save._deserializeDeck(json.deck);
+        save._deserializeFlags(json.flags);
         save.version = json.version;
+
         return save;
-    }
-}
-
-export class EngineSettings {
-    static defaultSettings = {
-        "high": {
-            "ce": true,
-            "ds": true,
-            "bt": true,
-            "btoic": 0.08,
-            "btooc": 0.14,
-            "hs": 1,
-            "hyo": 0,
-            "mp": false,
-            "fp": true,
-            "skip_mm": false,
-            "npca": true,
-            "fss": 0.0,
-            "v": ArcadeEngine.getVersion()
-        },
-        "low": {
-            "ce": false,
-            "ds": false,
-            "bt": false,
-            "btoic": 0.08,
-            "btooc": 0.14,
-            "hs": 1,
-            "hyo": 0,
-            "mp": false,
-            "fp": true,
-            "skip_mm": false,
-            "npca": true,
-            "fss": 0.0,
-            "v": ArcadeEngine.getVersion()
-        }
-    }
-    static path() { return "settings"; }
-    static async getStorage() { let s = await getValueInStorage(EngineSettings.path()); return s; }
-    static async fromStorage() { return new EngineSettings(JSON.parse(await this.getStorage())); }
-    constructor(data) {
-        this.settings = data || EngineSettings.defaultSettings.low;
-        if(data != undefined) {
-            this.binds = new Keybinds(data.binds || {}, this);
-        } else {
-            this.binds = new Keybinds({}, this);
-        }
-    }
-
-    async swapSettingsWithBinds(data) {
-        this.settings = data;
-        await this.updateStorage();
-        await this.binds.updateStorage();
-    }
-
-    async updateStorage() {
-        const user = JSON.parse(window.localStorage.getItem("user"));
-        let d = await fetch(getApiLink("/archive/game/data/pushSettings"), { method: "POST", body: JSON.stringify({"name": user.account.name, "pass": user.account.pass, "new": JSON.stringify(this.settings)})})
-        return d.status;
-    }
-
-    async clearStorage() {
-        const user = JSON.parse(window.localStorage.getItem("user"));
-        await fetch(getApiLink("/archive/game/data/clearSettings"), { method: "POST", body: JSON.stringify({"name": user.account.name, "pass": user.account.pass})});
-    }
-
-    isRecent() {
-        const v1 = ArcadeEngine.getVersion();
-        const v2 = this.settings.v;
-        if(!v2) return false;
-        return v1[0] == v2[0] && v1[1] == v2[1] && v1[2] == v2[2];
-    }
-
-    async modifySetting(name, val) {
-        this.settings[name] = val;
-        await this.updateStorage()
-    }
-
-    async  _fullReset() {
-        await this.clearStorage();
-        location.reload();
-    }
+    };
 }

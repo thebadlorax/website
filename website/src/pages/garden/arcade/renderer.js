@@ -5,7 +5,7 @@
  * copyright 2026
 */
 
-import { ArcadeEngine, EngineSettings } from "./engine.js";
+import { ArcadeEngine, ArcadeSave } from "./engine.js";
 import { getApiLink } from "../../common.js";
 
 export class Loader {
@@ -677,7 +677,7 @@ export class MenuUIElement {
         const mw = this.menu.getWidth();
         const mh = this.menu.getHeight();
 
-        const ts = (this.data.fontSize || 13) * (this.menu.renderer.camera.width)*(0.0008+(0.0001*this.menu.renderer.engine.settings.settings.fss || 0));
+        const ts = (this.data.fontSize || 13) * (this.menu.renderer.camera.width)*(0.0008+(0.0001*this.menu.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.FONT_SIZE_SCALING] || 0));
 
         const pos = {
             "x": mw * this.x,
@@ -1005,8 +1005,7 @@ export class MenuRegistry {
             "keybinds_menu": new Menu(renderer),
             "visual_settings_menu": new Menu(renderer),
             "main_menu": new Menu(renderer),
-            "debug_settings_menu": new Menu(renderer),
-            "inventory": new Menu(renderer)
+            "debug_settings_menu": new Menu(renderer)
         }
         this.setup();
     }
@@ -1024,21 +1023,6 @@ export class MenuRegistry {
     }
 
     _setup() {
-        const im = this.MENUS.inventory;
-        im.settings = {
-            "color": {
-                "bg": "white",
-                "border": "black",
-                "border_weight": 2
-            },
-            "x": 0.1,
-            "y": 0.1,
-            "space": "screen",
-            "width": 0.8,
-            "height": 0.8,
-            "hide_game": false,
-            "rotation": 0 // degrees
-        };
 
         const em = this.MENUS.escape_menu;
         const close_menu = () => {
@@ -1053,9 +1037,7 @@ export class MenuRegistry {
             if(!sm.visible) {
                 sm.visible = true;
                 sb.data.strokeColor = "cyan";
-            } else {
-                close_menu()
-            }
+            } else close_menu()
         }
         let eb = em.createUIElement(0.05, 0.7, 0.9, 0.07, "textbutton", {"text":"exit menu (esc)"})
         eb.onclick = () => {
@@ -1068,7 +1050,7 @@ export class MenuRegistry {
             close_menu();
             em.renderer.openMenu(this.MENUS.main_menu);
         }
-        let ehb = em.createUIElement(0.05, 0.9, 0.9, 0.07, "textbutton", {"text":`exit`})
+        let ehb = em.createUIElement(0.05, 0.9, 0.9, 0.07, "textbutton", {"text":`exit to garden`})
         ehb.onclick = (eng) => {
             eng.exit();
         };
@@ -1147,30 +1129,25 @@ export class MenuRegistry {
                 debugsb.data.strokeColor = "black";
             }
         };
-        let rpt = sm.createUIElement(0.05, 0.8, 0.9, 0.07, "textbutton", {"text":"redo performance test"});
-        rpt.onclick = async () => {
-            await em.renderer.engine.settings.swapSettingsWithBinds(await handlePerfTest());
-            em.renderer.engine.resetControls();
-            await em.renderer.engine.settings.modifySetting("fp", false);
-            this.setup();
-        }
         sm.createUIElement(0.5, 0.525, 0, 0, "text", {"text":"presets", "fontSize": 17});
         let lsb = sm.createUIElement(0.05, 0.55, 0.425, 0.07, "textbutton", {"text":"low"});
         lsb.onclick = async () => {
-            await em.renderer.engine.settings.swapSettingsWithBinds(EngineSettings.defaultSettings.low);
+            em.renderer.engine.save.settings = ArcadeSave.SETTINGS_PRESETS[1];
             em.renderer.engine.resetControls();
-            await em.renderer.engine.settings.modifySetting("fp", false);
             this.setup();
         }
         let hsb = sm.createUIElement(0.525, 0.55, 0.425, 0.07, "textbutton", {"text":"high"});
         hsb.onclick = async () => {
-            await em.renderer.engine.settings.swapSettingsWithBinds(EngineSettings.defaultSettings.high);
+            em.renderer.engine.save.settings = ArcadeSave.SETTINGS_PRESETS[0];
             em.renderer.engine.resetControls();
-            await em.renderer.engine.settings.modifySetting("fp", false);
             this.setup();
         }
         let rb = sm.createUIElement(0.05, 0.9, 0.9, 0.07, "textbutton", {"text":"reset", "bg_color": "red"});
-        rb.onclick = async () => { if(confirm("are you sure? (will reload the page)")) await em.renderer.engine.settings._fullReset(); }
+        rb.onclick = async () => { if(confirm("are you sure?")) {
+            em.renderer.engine.save.resetSettingsToDefault(); 
+            em.renderer.engine.resetControls();
+            this.setup();
+        }}
 
         const csm = this.MENUS.combat_settings_menu;
         csm.settings = {
@@ -1195,9 +1172,9 @@ export class MenuRegistry {
             if(em.renderer.engine.combat.in_combat) {
                 if(em.renderer.engine.combat.turn == 1) em.renderer.engine.combat.combatVariables.bg_text_target_opacity = btoic.data.progress
             }
-            await em.renderer.engine.settings.modifySetting("btoic", btoic.data.progress);
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_IN_COMBAT] = btoic.data.progress
          }
-        btoic.data.progress = em.renderer.engine.settings.settings.btoic || btoic.data.progress;
+        btoic.data.progress = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_IN_COMBAT]|| btoic.data.progress;
         let btooc = csm.createUIElement(0.05, 0.22, 0.9, 0.07, "slider", {"min": 0.01, "max": 0.2, "step": 0.01, "title": "background text opacity (out of combat)"});
         btooc.onchange = async () => { 
             if(em.renderer.engine.combat.in_combat) {
@@ -1205,31 +1182,31 @@ export class MenuRegistry {
                     em.renderer.engine.combat.combatVariables.bg_text_target_opacity = btooc.data.progress
                 }
             }
-            await em.renderer.engine.settings.modifySetting("btooc", btooc.data.progress); 
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT] = btooc.data.progress;
         }
-        btooc.data.progress = em.renderer.engine.settings.settings.btooc || btooc.data.progress;
+        btooc.data.progress = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT] || btooc.data.progress;
         let hs = csm.createUIElement(0.05, 0.32, 0.9, 0.07, "slider", {"min": 0.6, "max": 1.5, "step": 0.05, "title": "hand size"});
-        hs.onchange = async () => { await em.renderer.engine.settings.modifySetting("hs", hs.data.progress); }
-        hs.data.progress = em.renderer.engine.settings.settings.hs || hs.data.progress;
+        hs.onchange = async () => { em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.HAND_SIZE] = hs.data.progress }
+        hs.data.progress = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.HAND_SIZE] || hs.data.progress;
         let hyo = csm.createUIElement(0.05, 0.42, 0.9, 0.07, "slider", {"min": -180, "max": 60, "step": 1, "title": "hand vertical offset"});
-        hyo.onchange = async () => { await em.renderer.engine.settings.modifySetting("hyo", hyo.data.progress); }
-        hyo.data.progress = em.renderer.engine.settings.settings.hyo || hyo.data.progress;
+        hyo.onchange = async () => { em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.HAND_Y_OFFSET] = hyo.data.progress }
+        hyo.data.progress = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.HAND_Y_OFFSET] || hyo.data.progress;
         let dsb = csm.createUIElement(0.05, 0.52, 0.9, 0.07, "toggle", {"text":"combat drop shadows"});
-        dsb.data.active = em.renderer.engine.settings.settings.ds || false
-        dsb.onclick = () => { dsb.data.active = !em.renderer.engine.settings.settings.ds;
-            em.renderer.engine.settings.modifySetting("ds", dsb.data.active); }
+        dsb.data.active = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.DROP_SHADOWS] || false
+        dsb.onclick = () => { dsb.data.active = !em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.DROP_SHADOWS];
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.DROP_SHADOWS] = dsb.data.active; }
         let btb = csm.createUIElement(0.05, 0.62, 0.9, 0.07, "toggle", {"text":"combat background text"});
-        btb.data.active = em.renderer.engine.settings.settings.bt || false
-        btb.onclick = () => { btb.data.active = !em.renderer.engine.settings.settings.bt;
-            em.renderer.engine.settings.modifySetting("bt", btb.data.active); }
+        btb.data.active = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT] || false
+        btb.onclick = () => { btb.data.active = !em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT];
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT] = btb.data.active }
         let misc_perf = csm.createUIElement(0.05, 0.72, 0.9, 0.07, "toggle", {"text":"misc performance improvements"});
-        misc_perf.data.active = em.renderer.engine.settings.settings.mp || false
-        misc_perf.onclick = () => { misc_perf.data.active = !em.renderer.engine.settings.settings.mp;
-            em.renderer.engine.settings.modifySetting("mp", misc_perf.data.active); }
+        misc_perf.data.active = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.COMBAT_MISC_PERFORMANCE_IMPROVEMENTS] || false
+        misc_perf.onclick = () => { misc_perf.data.active = !em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.COMBAT_MISC_PERFORMANCE_IMPROVEMENTS];
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.COMBAT_MISC_PERFORMANCE_IMPROVEMENTS] = misc_perf.data.active; }
         let show_hb = csm.createUIElement(0.05, 0.82, 0.9, 0.07, "toggle", {"text":"show hitboxes"});
-        show_hb.data.active = em.renderer.engine.settings.settings.shb || false
-        show_hb.onclick = () => { show_hb.data.active = !em.renderer.engine.settings.settings.shb;
-            em.renderer.engine.settings.modifySetting("shb", show_hb.data.active); }
+        show_hb.data.active = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SHOW_HITBOXES] || false
+        show_hb.onclick = () => { show_hb.data.active = !em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SHOW_HITBOXES];
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SHOW_HITBOXES] = show_hb.data.active; }
 
         const km = this.MENUS.keybinds_menu;
         km.settings = {
@@ -1254,7 +1231,7 @@ export class MenuRegistry {
             km.UIElements.filter(e => e.type == "text").forEach(e => e.destroy());
             km.UIElements.filter(e => e.type == "textbutton").forEach(e => e.destroy());
             km.createUIElement(0.45, 0.01, 0.1, 0.1, "text", {"text":"keybinds","fontSize":"25"});
-            km.renderer.engine.settings.binds.binds.forEach((b, index) => {
+            km.renderer.engine.save.binds.forEach((b, index) => {
                 km.createUIElement(0.25, 0.09+(.0805*index), 0.1, 0.1, "text", {"text":b.name,"fontSize":"13"});
                 let button = km.createUIElement(0.6, 0.11+(.0805*index), 0.3, 0.06, "textbutton", {"text":`${b.bind.name}`});
                 button.onclick = () => {
@@ -1268,7 +1245,7 @@ export class MenuRegistry {
                                 return;
                             }
                             km.renderer.engine.keyboard.setFunctionOnKeyPress(b.bind.code, () => {})
-                            await km.renderer.engine.settings.binds.updateBind(b.id, k.key == " " ? "Space" : k.key, k.code);
+                            await km.renderer.engine.save.updateBind(b.id, k.key == " " ? "Space" : k.key, k.code);
                             km.renderer.engine.resetControls();
                             refresh_keybinds();
                         })
@@ -1299,16 +1276,16 @@ export class MenuRegistry {
         sm.submenus.push(vsm);
         vsm.createUIElement(0.45, 0.01, 0.1, 0.1, "text", {"text":"visual settings","fontSize":"25"});
         let fss = vsm.createUIElement(0.05, 0.12, 0.9, 0.07, "slider", {"min": -3, "max": 5, "step": 1, "title": "font size"});
-        fss.onchange = async () => { await em.renderer.engine.settings.modifySetting("fss", fss.data.progress); }
-        fss.data.progress = em.renderer.engine.settings.settings.fss ?? fss.data.progress;
+        fss.onchange = async () => { em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.FONT_SIZE_SCALING] = fss.data.progress }
+        fss.data.progress = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.FONT_SIZE_SCALING] ?? fss.data.progress;
         let ceb = vsm.createUIElement(0.05, 0.22, 0.9, 0.07, "toggle", {"text":"cursor effects (pointer, etc)"});
-        ceb.data.active = em.renderer.engine.settings.settings.ce ?? false
-        ceb.onclick = () => { ceb.data.active = !em.renderer.engine.settings.settings.ce;
-            em.renderer.engine.settings.modifySetting("ce", ceb.data.active); }
+        ceb.data.active = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.CURSOR_EFFECTS] ?? false
+        ceb.onclick = () => { ceb.data.active = !em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.CURSOR_EFFECTS];
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.CURSOR_EFFECTS] = ceb.data.active; }
         let npcab = vsm.createUIElement(0.05, 0.32, 0.9, 0.07, "toggle", {"text":"npc animations"});
-        npcab.data.active = em.renderer.engine.settings.settings.npca ?? false
-        npcab.onclick = () => { npcab.data.active = !em.renderer.engine.settings.settings.npca;
-            em.renderer.engine.settings.modifySetting("npca", npcab.data.active); }
+        npcab.data.active = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.NPC_ANIMATIONS] ?? false
+        npcab.onclick = () => { npcab.data.active = !em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.NPC_ANIMATIONS];
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.NPC_ANIMATIONS] = npcab.data.active; }
 
         const dsm = this.MENUS.debug_settings_menu;
         dsm.settings = {
@@ -1329,31 +1306,21 @@ export class MenuRegistry {
         sm.submenus.push(dsm);
         dsm.createUIElement(0.45, 0.01, 0.1, 0.1, "text", {"text":"debug settings","fontSize":"25"});
         let smmb = dsm.createUIElement(0.05, 0.12, 0.9, 0.07, "toggle", {"text":"skip main menu"});
-        smmb.data.active = em.renderer.engine.settings.settings.smm ?? false
-        smmb.onclick = () => { smmb.data.active = !em.renderer.engine.settings.settings.smm;
-            em.renderer.engine.settings.modifySetting("smm", smmb.data.active); }
-        let scnw = dsm.createUIElement(0.05, 0.22, 0.9, 0.07, "toggle", {"text":"supress console noob warning"});
-        scnw.data.active = em.renderer.engine.settings.settings.scnw || false
-        scnw.onclick = () => { scnw.data.active = !em.renderer.engine.settings.settings.scnw;
-            em.renderer.engine.settings.modifySetting("scnw", scnw.data.active); }
+        smmb.data.active = em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SKIP_MAIN_MENU] ?? false
+        smmb.onclick = () => { smmb.data.active = !em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SKIP_MAIN_MENU];
+            em.renderer.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SKIP_MAIN_MENU] = smmb.data.active; }
         let test_scen = dsm.createUIElement(0.05, 0.32, 0.9, 0.07, "textbutton", {"text":"enter scenario"});
         test_scen.onclick = () => { const id = em.renderer.engine.data.scenarios.find(s => s.id == prompt("id")); if(!id) { alert("not real") } else { close_menu(); em.renderer.closeMenu(); em.renderer.engine.combat.enterCombat(id); } }
         let dd = dsm.createUIElement(0.05, 0.42, 0.9, 0.07, "textbutton", {"text":"log engine object to console"});
         dd.onclick = () => { console.log(em.renderer.engine) };
-        let lpb = dsm.createUIElement(0.05, 0.52, 0.9, 0.07, "toggle", {"text":"log packets"});
-        lpb.data.active = em.renderer.engine.settings.settings.lp ?? false
-        lpb.onclick = () => { lpb.data.active = !em.renderer.engine.settings.settings.lp; 
-            em.renderer.engine.settings.modifySetting("lp", lpb.data.active); }
         let rpd = dsm.createUIElement(0.05, 0.62, 0.9, 0.07, "textbutton", {"text":"resetPlayerData"});
         rpd.onclick = () => { em.renderer.engine.conn.send(em.renderer.engine.conn.newPacket("clearData", {
             "operation": "all"
         }))};
-        let sp = dsm.createUIElement(0.05, 0.72, 0.9, 0.07, "textbutton", {"text":"send packet"});
-        sp.onclick = () => { em.renderer.engine.conn.send(em.renderer.engine.conn.newPacket(prompt("packet name"), JSON.parse(prompt("data"))))};
         let gi = dsm.createUIElement(0.05, 0.82, 0.9, 0.07, "textbutton", {"text":"give item"});
         gi.onclick = () => { em.renderer.engine.inventory.giveItems([{"type": prompt("type"), "data": JSON.parse(prompt("data"))}])};
         let wc = dsm.createUIElement(0.05, 0.92, 0.9, 0.05, "textbutton", {"text":"win combat"});
-        wc.onclick = () => { em.renderer.engine.combat.onWin()};
+        wc.onclick = () => { em.renderer.engine.combat.onWin(); };
         
         const mm = this.MENUS.main_menu;
         mm.settings = {
@@ -1374,73 +1341,7 @@ export class MenuRegistry {
         mm.visible = false;
         mm.createUIElement(0.45, 0.05, 0.1, 0.1, "text", {"text": ArcadeEngine.NAME, "fontSize":"80"});
         let spb = mm.createUIElement(0.225, 0.3, 0.25, 0.1, "textbutton", {"text":"singleplayer","bg_color": "rgba(0, 255, 0, 1)","fontSize":"20"})
-        const handlePerfTest = async () => {
-            let settings = EngineSettings.defaultSettings.high
-            em.renderer.ctx.canvas.style.display = "none";
-            document.getElementById("perf_test").style.display = "block";
-            const nextFrame = () => new Promise(requestAnimationFrame);
-            for(let x = 0; x < 10; x++) { await nextFrame(); }
-            const performance_test = async (iter) => {
-                let p = new Promise((resolve, reject) => {
-                    const engine = em.renderer.engine;
-                    const start_time = Date.now();
-                    engine.combat._enterCombat(engine.data.scenarios.find(s => s.id == "test"));
-                    engine.combat.combatSettings.performance = true;
-                    for(let x = 0; x < iter; x++) {
-                        engine.combat.onClick();
-                        engine.combat.combatUpdate(0.06);
-                        engine.combat.render();
-                    }
-                    engine.combat.combatSettings.performance = false;
-                    engine.combat._exitCombat();
-                    const end_time = Date.now();
-                    resolve(end_time-start_time)
-                })
-                return await p;
-            };
-            const ms = await performance_test(1000)
-            let cs = null;
-            if(ms > 8500) {
-                cs = 0
-            } else {
-                cs = 1;
-            }
-            alert(`your computer is probably only good enough for ${cs == 0 ? "LOW" : "HIGH"} settings, but you can always change them if you want to`);
-            settings = cs == 0 ? EngineSettings.defaultSettings.low : EngineSettings.defaultSettings.high
-            if(!confirm("do you consent to collecting data on your computer to refine the performance test (very uninvasive)")) {
-                alert("too bad i'm doing it anyways")
-            }
-            em.renderer.ctx.canvas.style.display = "block";
-            document.getElementById("perf_test").style.display = "none";
-            for(let x = 0; x < 10; x++) { await nextFrame(); }
-            const user = JSON.parse(window.localStorage.getItem("user"));
-            await fetch(getApiLink("/archive/game/analytics/perfTest"), { method: "POST", body: JSON.stringify({"name": user.account.name, "pass": user.account.pass, "data": {
-                "computer": {
-                    logicalCores: navigator.hardwareConcurrency || "Unknown", // CPU threads
-                    estimatedRAM: navigator.deviceMemory || "Unknown",        // RAM in GB (approximate)
-                    operatingSystem: navigator.userAgentData?.platform || navigator.platform,
-                    screenResolution: `${screen.width}x${screen.height}`,
-                    browserLanguage: navigator.language,
-                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
-                },
-                "user": user,
-                "ms": ms
-            }})});
-            return settings;
-        }
         spb.onclick = async () => {
-            if(em.renderer.engine.settings.settings.fp) {
-                let settings = EngineSettings.defaultSettings.high
-                if(!confirm("going to do a performance check to see what settings to give you (first time only)")) {
-                    alert("ig bro, im gonna give you the good settings lets hope your computer doesn't explode");
-                } else {
-                    settings = await handlePerfTest();
-                };
-                await em.renderer.engine.settings.swapSettingsWithBinds(settings);
-                em.renderer.engine.resetControls();
-                await em.renderer.engine.settings.modifySetting("fp", false);
-                this.setup();
-            }
             document.title = ArcadeEngine.NAME;
             em.renderer.closeMenu();
         }

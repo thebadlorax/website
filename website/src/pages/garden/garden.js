@@ -1620,7 +1620,7 @@ class Engine {
             }
             this.arcade_game.active = true;
             this.swapScenes("arcade-playing", () => {
-                document.title = "treefery's adventures"
+                document.title = ArcadeEngine.NAME;
             })
         });
         this.keyboard.setFunctionOnKeyPress("KeyS", async () => {
@@ -2180,6 +2180,12 @@ class Engine {
     }
 
     async arcadeInit() {
+        const cache_gamedata = async () => {
+            const user = JSON.parse(window.localStorage.getItem("user"));
+            let d = await fetch(getApiLink("/garden/arcade/data/fetch"), { method: "POST", body: JSON.stringify({"name": user.account.name, "pass": user.account.pass})})
+            d = await d.json();
+            this.data.arcade_game_data = d;
+        }
         const arcade_canvas = document.createElement("canvas");
         arcade_canvas.width = window.innerWidth;
         arcade_canvas.height = window.innerHeight;
@@ -2187,11 +2193,9 @@ class Engine {
         arcade_ctx.webkitImageSmoothingEnabled = false;
         arcade_ctx.mozImageSmoothingEnabled = false;
         arcade_ctx.imageSmoothingEnabled = false;
-        const user = JSON.parse(window.localStorage.getItem("user"));
-        let d = await fetch(getApiLink("/archive/game/data/fetch"), { method: "POST", body: JSON.stringify({"name": user.account.name, "pass": user.account.pass})})
-        d = await d.json();
+        if(this.data.arcade_game_data == null) await cache_gamedata()
         this.arcade_game = {
-            "engine": new ArcadeEngine(d),
+            "engine": new ArcadeEngine(this.data.arcade_game_data),
             "ran": false,
             "canvas": arcade_canvas,
             "ctx": arcade_ctx,

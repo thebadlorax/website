@@ -186,7 +186,7 @@ class Renderer {
     }
 }
 
-class Engine {
+class EssotereEngine {
     constructor(ctx) {
         this.ctx = ctx;
         this.loader = new Loader();
@@ -253,7 +253,7 @@ class Engine {
     async load() {
         const l = this.loader;
 
-        await l.loadImage("avatar", "../res/mini/esotericbattler/test_avatar.png");
+        await l.loadImage("avatar", "../../res/mini/esotericbattler/test_avatar.png");
 
         await this.loadFont();
 
@@ -320,5 +320,5 @@ class Engine {
 const c = document.getElementById("canvas");
 c.width = window.innerWidth;
 c.height = window.innerHeight;
-const e = new Engine(c.getContext("2d"));
+const e = new EssotereEngine(c.getContext("2d"));
 await e.init();

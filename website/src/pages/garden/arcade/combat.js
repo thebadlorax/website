@@ -6,7 +6,7 @@
 */
 
 import { clamp } from "../../common.js";
-import { ArcadeEngine } from "./engine.js";
+import { ArcadeEngine, ArcadeSave } from "./engine.js";
 
 export class Card {
     static getSize() {
@@ -389,7 +389,7 @@ export class CombatScenario {
         context.fillStyle = `rgba(255, 0, 0, ${this.iframes == 0 ? "1" : "0.4"})`;
         const center = this.getCenter();
         context.fillRect(center.x + cb.x, center.y + cb.y, this.size.w, this.size.h);
-        if(this.combat.engine.settings.settings.shb) {
+        if(this.combat.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SHOW_HITBOXES] ) {
             context.strokeStyle = "green";
             context.strokeRect(center.x + cb.x, center.y + cb.y, this.size.w, this.size.h);
         }
@@ -443,10 +443,10 @@ export class CombatManager {
             a.ability.activate(this.player);
         }
 
-        this.engine.keyboard.setFunctionOnKeyPress(this.engine.settings.binds.getBind("active1").bind.code, () => { if(this.in_combat) handle_ability_press(0); })
-        this.engine.keyboard.setFunctionOnKeyPress(this.engine.settings.binds.getBind("active2").bind.code, () => { if(this.in_combat) handle_ability_press(1); })
-        this.engine.keyboard.setFunctionOnKeyPress(this.engine.settings.binds.getBind("active3").bind.code, () => { if(this.in_combat) handle_ability_press(2); })
-        this.engine.keyboard.setFunctionOnKeyPress(this.engine.settings.binds.getBind("activateLevelEditor").bind.code, () => { if(this.in_combat) this.toggleEditor(); })
+        this.engine.keyboard.setFunctionOnKeyPress(this.engine.save.getBind("active1").bind.code, () => { if(this.in_combat) handle_ability_press(0); })
+        this.engine.keyboard.setFunctionOnKeyPress(this.engine.save.getBind("active2").bind.code, () => { if(this.in_combat) handle_ability_press(1); })
+        this.engine.keyboard.setFunctionOnKeyPress(this.engine.save.getBind("active3").bind.code, () => { if(this.in_combat) handle_ability_press(2); })
+        this.engine.keyboard.setFunctionOnKeyPress(this.engine.save.getBind("activateLevelEditor").bind.code, () => { if(this.in_combat) this.toggleEditor(); })
     }
 
     setupVariables() {
@@ -548,8 +548,8 @@ export class CombatManager {
             "bg_text_next": null,
             "bg_text_transition": 0,
             "bg_text_transition_speed": 3,
-            "bg_text_opacity": this.engine.settings.settings.btooc || this.combatSettings.bg_text_opacity_prepare,
-            "bg_text_target_opacity": this.engine.settings.settings.btooc || this.combatSettings.bg_text_opacity_prepare,
+            "bg_text_opacity": this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT] || this.combatSettings.bg_text_opacity_prepare,
+            "bg_text_target_opacity": this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT] || this.combatSettings.bg_text_opacity_prepare,
             "bg_text_opacity_speed": 2,
             "bg_text_angle": 45,
             "bg_text_color": "white",
@@ -595,7 +595,7 @@ export class CombatManager {
         const card_size = Card.getSize();
         const cb = this.getCombatBox();
     
-        const y_off = (-this.engine.camera.height*0.15) + this.engine.settings.settings.hyo || 0;
+        const y_off = (-this.engine.camera.height*0.15) + this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.HAND_Y_OFFSET] || 0;
     
         const center = (count - 1) / 2;
     
@@ -685,7 +685,7 @@ export class CombatManager {
 
             const hover = this.combatVariables.hand_hover;
 
-            const scale = (0.7*this.engine.settings.settings.hs) + (0.3 * hover);
+            const scale = (0.7*this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.HAND_SIZE]) + (0.3 * hover);
 
             ctx.globalAlpha = 1 - this.combatVariables.fade_out_opacity
 
@@ -742,7 +742,7 @@ export class CombatManager {
             
             ctx.restore();
 
-            if(this.engine.settings.settings.shb) {
+            if(this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SHOW_HITBOXES]) {
                 ctx.strokeStyle = "blue";
                 ctx.lineWidth = 1;
                 ctx.strokeRect(
@@ -770,7 +770,7 @@ export class CombatManager {
         const cby = cb.y
         const cbs = cb.w
 
-        if(this.engine.settings.settings.mp) {
+        if(this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.COMBAT_MISC_PERFORMANCE_IMPROVEMENTS]) {
             ctx.strokeStyle = "white";
             ctx.lineWidth = 2;
             ctx.strokeRect(
@@ -1382,7 +1382,7 @@ export class CombatManager {
     onWin() {
         this.combatVariables.has_won = true;
         this.setBackgroundText("victory");
-        this.combatVariables.bg_text_target_opacity = this.engine.settings.settings.btooc || this.combatSettings.bg_text_opacity_prepare+0.1;
+        this.combatVariables.bg_text_target_opacity = this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT] || this.combatSettings.bg_text_opacity_prepare+0.1;
 
         this.combatVariables.victory_status = 0;
 
@@ -1393,7 +1393,7 @@ export class CombatManager {
         this.combatVariables.has_won = true;
         this.setBackgroundText("defeat");
         this.combatVariables.victory_status = 1;
-        this.combatVariables.bg_text_target_opacity = this.engine.settings.settings.btooc || this.combatSettings.bg_text_opacity_prepare+0.1;
+        this.combatVariables.bg_text_target_opacity = this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT] || this.combatSettings.bg_text_opacity_prepare+0.1;
         this.spawnRewards();
     }
 
@@ -1401,7 +1401,7 @@ export class CombatManager {
         this.combatVariables.has_won = true;
         this.setBackgroundText("forfeit");
         this.combatVariables.victory_status = 2;
-        this.combatVariables.bg_text_target_opacity = this.engine.settings.settings.btooc || this.combatSettings.bg_text_opacity_prepare+0.1;
+        this.combatVariables.bg_text_target_opacity = this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT] || this.combatSettings.bg_text_opacity_prepare+0.1;
         this.spawnRewards();
     }
 
@@ -1429,7 +1429,7 @@ export class CombatManager {
     }
 
     drawBackgroundText(text, angle, alpha, size, color, offsetX=0, offsetY=0) {
-        if(!this.engine.settings.settings.bt && !this.combatSettings.performance) return;
+        if(!this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT] && !this.combatSettings.performance) return;
         const ctx = this.engine.ctx;
         
         ctx.font = `${size}px monospace`;
@@ -1580,7 +1580,7 @@ export class CombatManager {
             ctx.textBaseline = "middle";
             
             ctx.fillText(
-                `${this.engine.settings.binds.getBind(`active${a+1}`).bind.name}`,
+                `${this.engine.save.getBind(`active${a+1}`).bind.name}`,
                 x + w/2,
                 y - (h*0.1)
             );
@@ -1603,7 +1603,7 @@ export class CombatManager {
     }
 
     drawDropShadow(size, opacity, x, y, w, h, offsetX=0, offsetY=0) {
-        if(!this.engine.settings.settings.ds) return;
+        if(!this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.DROP_SHADOWS]) return;
         const ctx = this.engine.ctx;
         ctx.fillStyle = `rgba(0, 0, 0, ${opacity/4})`;
         ctx.fillRect((x+offsetX)-size*1.5, (y+offsetY)-size*1.5, w+size*2, h+size*2);
@@ -1820,7 +1820,7 @@ export class CombatManager {
             this.setBackgroundText("watch");
         }
 
-        this.combatVariables.bg_text_target_opacity = this.engine.settings.settings.btoic || this.combatSettings.bg_text_opacity_play;
+        this.combatVariables.bg_text_target_opacity = this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_IN_COMBAT] || this.combatSettings.bg_text_opacity_play;
 
         this.round_timer = (this.projectiles.getHighestLifespan()-1) || 10;
 
@@ -1842,7 +1842,7 @@ export class CombatManager {
         this.turn = this.turn == 0 ? 1 : 0;
         this.round_timer = this.turn == 1 ? this.combatVariables.placing_time : this.combatVariables.placing_time/2;
         this.combatVariables.timer_timescale = 1;
-        this.combatVariables.bg_text_target_opacity = this.engine.settings.settings.btooc || this.combatSettings.bg_text_opacity_prepare;
+        this.combatVariables.bg_text_target_opacity = this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT]  || this.combatSettings.bg_text_opacity_prepare;
         this.setBackgroundText("prepare");
         let cb = this.getCombatBox();
         this.player.x = Math.floor(cb.w / 2)
@@ -1973,10 +1973,10 @@ export class CombatManager {
         }
 
         let dirx = 0, diry = 0;
-        if (this.engine.keyboard.isDown(this.engine.settings.binds.getBind("walkLeft").bind.code)) { dirx += -1; }
-        if (this.engine.keyboard.isDown(this.engine.settings.binds.getBind("walkRight").bind.code)) { dirx += 1; }
-        if (this.engine.keyboard.isDown(this.engine.settings.binds.getBind("walkUp").bind.code)) { diry += -1; }
-        if (this.engine.keyboard.isDown(this.engine.settings.binds.getBind("walkDown").bind.code)) { diry += 1; }
+        if (this.engine.keyboard.isDown(this.engine.save.getBind("walkLeft").bind.code)) { dirx += -1; }
+        if (this.engine.keyboard.isDown(this.engine.save.getBind("walkRight").bind.code)) { dirx += 1; }
+        if (this.engine.keyboard.isDown(this.engine.save.getBind("walkUp").bind.code)) { diry += -1; }
+        if (this.engine.keyboard.isDown(this.engine.save.getBind("walkDown").bind.code)) { diry += 1; }
 
         if(this.combat_active) this.player.move(delta, dirx, diry);
 
@@ -2049,7 +2049,7 @@ export class CombatManager {
 
 
         document.body.style.cursor = "default";
-        if(this.engine.settings.settings.ce) {
+        if(this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.CURSOR_EFFECTS]) {
             if(this.card_rendering.dragged_card != null) {
             document.body.style.cursor = "grabbing";
             } else {
@@ -2191,7 +2191,7 @@ export class CombatPlayer {
 
         const center = this.getCenter();
 
-        if(!this.combat.engine.settings.settings.mp) {
+        if(!this.combat.engine.save.settings[ArcadeSave.SETTINGS_INDEX.COMBAT_MISC_PERFORMANCE_IMPROVEMENTS]) {
             for (const img of this.afterimages) {
                 const alpha = img.life / 0.25;
         
@@ -2209,7 +2209,7 @@ export class CombatPlayer {
         context.fillStyle = `rgba(0, 0, 255, ${this.iframes == 0 ? "1" : "0.4"})`;
         context.fillRect(center.x + cb.x, center.y + cb.y, this.size.w, this.size.h);
 
-        if(this.combat.engine.settings.settings.shb) {
+        if(this.combat.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SHOW_HITBOXES] ) {
             context.strokeStyle = "green";
             context.strokeRect(center.x + cb.x, center.y + cb.y, this.size.w, this.size.h);
         }
@@ -2246,7 +2246,7 @@ export class CombatPlayer {
     update(delta) {
         const cb = this.combat.getCombatBox();
 
-        if(!this.combat.engine.settings.settings.mp) {
+        if(!this.combat.engine.save.settings[ArcadeSave.SETTINGS_INDEX.COMBAT_MISC_PERFORMANCE_IMPROVEMENTS] ) {
             const speed = Math.hypot(this.velx, this.vely);
 
             if (speed > 450) {
@@ -2507,7 +2507,7 @@ export class Projectile {
         ctx.restore();
         ctx.globalAlpha = 1;
 
-        if(this.combat.engine.settings.settings.shb) {
+        if(this.combat.engine.save.settings[ArcadeSave.SETTINGS_INDEX.SHOW_HITBOXES] ) {
             const hb = this.getHitbox();
             ctx.strokeStyle = "red"
             ctx.strokeRect(cb.x+hb.x, cb.y+hb.y, hb.w, hb.h)

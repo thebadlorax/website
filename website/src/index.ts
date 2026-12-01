@@ -948,68 +948,6 @@ const server = Bun.serve({
             return corsResponse(JSON.stringify({"feedback": fb}), { status: 200 }); 
           }
 
-          case "/game/files":
-            const glob2 = new Glob(`src/res/game/**/*`);
-            var data = [];
-      
-            for (const file of glob2.scanSync(".")) {
-              data.push(file.replace("src/", ""));
-            }
-
-            return corsResponse(JSON.stringify(data), {
-              headers: { "Content-Type": "application/json" },
-          });
-          case "/archive/game/data/fetch": {
-            let data = Bun.file("src/res/game/data.json");
-            let user_json = await req.json();
-            let user = await auth.fetchAccount(user_json.name, user_json.pass);
-            if(!user) return corsResponse(null, { status: 401 });
-            let json = await data.json();
-            let player_data = await db.fetch("game") || GameWizard.defaultGameData;
-            
-            player_data = player_data.player_data || {};
-            player_data = player_data[user.account.id] || GameWizard.defaultPlayerData;
-            json = {...json, ...{"player_data": player_data}};
-            return corsResponse(JSON.stringify(json), { status: 200 });
-          }
-          case "/archive/game/data/pushSettings": {
-            let user_json = await req.json();
-            let user = await auth.fetchAccount(user_json.name, user_json.pass);
-            if(!user) return corsResponse(null, { status: 401 });
-            let d = await db.fetch("game") || GameWizard.defaultGameData;
-            let x = d.player_data[user.account.id] ?? GameWizard.defaultPlayerData
-            x.settings = user_json.new;
-            d.player_data[user.account.id] = x;
-            db.modify("game", d);
-            return corsResponse(null, { status: 200 });
-          }
-          case "/archive/game/data/clearSettings": {
-            let user_json = await req.json();
-            let user = await auth.fetchAccount(user_json.name, user_json.pass);
-            if(!user) return corsResponse(null, { status: 401 });
-            let d = await db.fetch("game") || GameWizard.defaultGameData;
-            delete d.player_data[user.account.id].settings;
-            db.modify("game", d);
-            return corsResponse(null, { status: 200 });
-          }
-          case "/archive/game/analytics/perfTest": {
-            let user_json = await req.json();
-            let user = await auth.fetchAccount(user_json.name, user_json.pass);
-            if(!user) return corsResponse(null, { status: 401 });
-            let d = await db.fetch("game") || GameWizard.defaultGameData;
-            if(!d.analytics) d.analytics = {};
-            if(!d.analytics.perfTests) d.analytics.perfTests = [];
-            d.analytics.perfTests.push(user_json.data);
-            db.modify("game", d);
-            return corsResponse(null, { status: 200 });
-          }
-          case "/archive/game/live": {
-            const success = server.upgrade(req, {
-              data: { source: "/game/live" }, // Attach per-socket data
-            });
-            if(success) return undefined;
-            return corsResponse("WebSocket upgrade failed", { status: 400 });
-          }
           case "/archive/longwalk/win": {
             if(req.method != "POST") return corsResponse(null, { status: 405 });
             let json = await req.json(); 
@@ -1206,6 +1144,15 @@ const server = Bun.serve({
             pd.selected_slot = json.save_slot;
 
             return corsResponse(null, { status: 200 });
+          }
+          case "/garden/arcade/data/fetch": {
+            let data = Bun.file("src/res/game/data.json");
+            let user_json = await req.json();
+            let user = await auth.fetchAccount(user_json.name, user_json.pass);
+            if(!user) return corsResponse(null, { status: 401 });
+            let json = await data.json();
+
+            return corsResponse(JSON.stringify(json), { status: 200 });
           }
 
           case "/poll/fromID": {

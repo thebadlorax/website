@@ -167,7 +167,35 @@
                                 ],
                                 "interact2": [
                                     {
-                                        "text": "i'm done fighting you, i'm bored"
+                                        "text": "im starting to get bored twin"
+                                    },
+                                    {
+                                        "text": "again?",
+                                        "extra": {
+                                            "type": "scenario",
+                                            "data": {
+                                                "id": "test"
+                                            }
+                                        }
+                                    }
+                                ],
+                                "interact3": [
+                                    {
+                                        "text": "ok this is the last one"
+                                    },
+                                    {
+                                        "text": "lock in",
+                                        "extra": {
+                                            "type": "scenario",
+                                            "data": {
+                                                "id": "test"
+                                            }
+                                        }
+                                    }
+                                ],
+                                "interact4": [
+                                    {
+                                        "text": "i'm done fighting you bruh u too easy"
                                     }
                                 ]
                             },
