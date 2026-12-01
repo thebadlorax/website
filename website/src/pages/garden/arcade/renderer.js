@@ -1232,8 +1232,8 @@ export class MenuRegistry {
             km.UIElements.filter(e => e.type == "textbutton").forEach(e => e.destroy());
             km.createUIElement(0.45, 0.01, 0.1, 0.1, "text", {"text":"keybinds","fontSize":"25"});
             km.renderer.engine.save.binds.forEach((b, index) => {
-                km.createUIElement(0.25, 0.09+(.0805*index), 0.1, 0.1, "text", {"text":b.name,"fontSize":"13"});
-                let button = km.createUIElement(0.6, 0.11+(.0805*index), 0.3, 0.06, "textbutton", {"text":`${b.bind.name}`});
+                km.createUIElement(0.25, 0.09+(.0805*index), 0.1, 0.1, "text", {"text": ArcadeSave.KEYBIND_DISPLAY_NAMES[index],"fontSize":"13"});
+                let button = km.createUIElement(0.6, 0.11+(.0805*index), 0.3, 0.06, "textbutton", {"text":`${b[0]}`});
                 button.onclick = () => {
                     if(km.renderer.engine.keyboard.waiting) return;
                     button.data.strokeColor = "cyan"
@@ -1244,8 +1244,8 @@ export class MenuRegistry {
                                 handle();
                                 return;
                             }
-                            km.renderer.engine.keyboard.setFunctionOnKeyPress(b.bind.code, () => {})
-                            await km.renderer.engine.save.updateBind(b.id, k.key == " " ? "Space" : k.key, k.code);
+                            km.renderer.engine.keyboard.setFunctionOnKeyPress(b[1], () => {})
+                            await km.renderer.engine.save.updateBind(Object.keys(ArcadeSave.KEYBIND_INDEX)[index], k.key == " " ? "Space" : k.key, k.code);
                             km.renderer.engine.resetControls();
                             refresh_keybinds();
                         })
@@ -1313,6 +1313,8 @@ export class MenuRegistry {
         test_scen.onclick = () => { const id = em.renderer.engine.data.scenarios.find(s => s.id == prompt("id")); if(!id) { alert("not real") } else { close_menu(); em.renderer.closeMenu(); em.renderer.engine.combat.enterCombat(id); } }
         let dd = dsm.createUIElement(0.05, 0.42, 0.9, 0.07, "textbutton", {"text":"log engine object to console"});
         dd.onclick = () => { console.log(em.renderer.engine) };
+        let sg = dsm.createUIElement(0.05, 0.52, 0.9, 0.07, "textbutton", {"text":"save"});
+        sg.onclick = async () => { em.renderer.engine.garden.save(); };
         let rpd = dsm.createUIElement(0.05, 0.62, 0.9, 0.07, "textbutton", {"text":"resetPlayerData"});
         rpd.onclick = () => { em.renderer.engine.conn.send(em.renderer.engine.conn.newPacket("clearData", {
             "operation": "all"
@@ -1348,7 +1350,7 @@ export class MenuRegistry {
         let mpb = mm.createUIElement(0.525, 0.3, 0.25, 0.1, "textbutton", {"text":"multiplayer (wip)","fg_color":"rgba(128, 128, 128, 0.8)","fontSize":"20"})
         let bb = mm.createUIElement(0.375, 0.45, 0.25, 0.1, "textbutton", {"text":"exit","bg_color": "rgba(180, 0, 0, 0.65)","fontSize":"20"})
         bb.onclick = async (eng) => {
-            eng.exit()
+            eng.exit(true)
         }
 
         const v = ArcadeEngine.getVersion();

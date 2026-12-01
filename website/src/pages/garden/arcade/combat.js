@@ -1138,7 +1138,8 @@ export class CombatManager {
                 m.data.amount = m.data.amount = 10;
             }
         }
-        this.engine.inventory.giveItems(rewards);
+        console.log(this.engine.save)
+        this.engine.save.inventory.giveItems(rewards);
     
         rewards.forEach((reward, i) => {
 

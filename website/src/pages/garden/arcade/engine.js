@@ -644,7 +644,7 @@ export class ArcadeEngine {
     };
 
     resetControls() {
-        this.keyboard.listenForEvents(["Escape"].concat(this.save.binds.map(b => b.bind.code)));
+        this.keyboard.listenForEvents(["Escape"].concat(this.save.binds.map(b => b[1])));
         this.keyboard.setFunctionOnKeyPress(this.save.getBind("activateLevelEditor").bind.code, () => {
             if(this.combat.in_combat) return;
             if(this.other_state == "menu") return;
@@ -658,7 +658,13 @@ export class ArcadeEngine {
             this.debug.level_editor.layer_subwindow.visible = false;
             this.debug.level_editor.info_subwindow.visible = false;
             this.debug.level_editor.tile_settings_subwindow.visible = false;
+        }); this.keyboard.setFunctionOnKeyPress(this.save.getBind("saveData").bind.code, () => {
+            if(this.combat.in_combat) return;
+            if(this.other_state == "menu") return;
+            
+            this.garden.save();
         }); 
+
 
         if(this.combat.in_combat) this.combat.resetKeybinds();
     };
@@ -1163,9 +1169,7 @@ export class Dialogue {
                 return;
             }
             case "reset_data": {
-                engine.conn.send(engine.conn.newPacket("clearData", {
-                    "operation": "all"
-                }));
+                engine.garden.wipeData();
             }
             case "conditional": {
                 this.other_data.other_state = "conditional";
@@ -1324,10 +1328,9 @@ export class NPC extends _Object {
             let lines = [];
             let lineHeight;
         
-            // 1. Calculate font size and text wrap lines
             while (fontSize > 1) {
                 ctx.font = `${fontSize}px ${fontFace}`;
-                lineHeight = fontSize * 1.2; // Standard proportional line spacing
+                lineHeight = fontSize * 1.2;
                 
                 const words = text.split(' ');
                 let currentLine = '';
@@ -1338,33 +1341,23 @@ export class NPC extends _Object {
                     if (ctx.measureText(testLine).width > boxWidth && i > 0) {
                         lines.push(currentLine.trim());
                         currentLine = words[i] + ' ';
-                    } else {
-                        currentLine = testLine;
-                    }
+                    } else currentLine = testLine;
                 }
                 lines.push(currentLine.trim());
         
-                // Stop shrinking if the block height fits inside the box height
-                if (lines.length * lineHeight <= boxHeight) {
-                    break;
-                }
+                if (lines.length * lineHeight <= boxHeight) break;
                 fontSize--; 
             }
-        
-            // 2. Calculate vertical alignment offset
+
             const totalTextHeight = lines.length * lineHeight;
             const boxCenterY = boxY + (boxHeight / 2);
-            // Start drawing here so the entire block centers vertically
             let startY = boxCenterY - (totalTextHeight / 2);
         
-            // 3. Render the centered text
             ctx.textBaseline = 'top'; 
-            ctx.textAlign = 'center'; // Centers individual text rows horizontally
-            const centerX = boxX + (boxWidth / 2); // Midpoint of the box width
+            ctx.textAlign = 'center';
+            const centerX = boxX + (boxWidth / 2);
         
-            for (let i = 0; i < lines.length; i++) {
-                ctx.fillText(lines[i], centerX, startY + (i * lineHeight));
-            }
+            for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], centerX, startY + (i * lineHeight));
         }
         
         ctx.fillStyle = "white";
@@ -1464,6 +1457,7 @@ export class Inventory {
     static fromSerialized(engine, data) {
         const inv = new Inventory(engine);
         inv.items = data;
+        return inv;
     }
 }
 export class ArcadeSave {
@@ -1514,87 +1508,43 @@ export class ArcadeSave {
         ]
     ];
 
+    static KEYBIND_INDEX = {
+        "walkLeft": 0,
+        "walkRight": 1,
+        "walkUp": 2,
+        "walkDown": 3,
+        "sprint": 4,
+        "active1": 5,
+        "active2": 6,
+        "active3": 7,
+        'activateLevelEditor': 8,
+        "showGrid": 9,
+        "saveData": 10
+    }; static KEYBIND_DISPLAY_NAMES = [
+        "Move Left",
+        "Move Right",
+        "Move Up",
+        "Move Down",
+        "Sprint",
+        "Active 1",
+        "Active 2",
+        "Active 3",
+        "Level Editor",
+        "Show Tile Grid (hold)",
+        "Save"
+    ];
     static DEFAULT_KEYBINDS = [
-        {
-            "id": "walkLeft",
-            "name": "Walk Left",
-            "bind": {
-                "name": "a",
-                "code": "KeyA"
-            }
-        },
-        {
-            "id": "walkRight",
-            "name": "Walk Right",
-            "bind": {
-                "name": "d",
-                "code": "KeyD"
-            }
-        },
-        {
-            "id": "walkUp",
-            "name": "Walk Up",
-            "bind": {
-                "name": "w",
-                "code": "KeyW"
-            }
-        },
-        {
-            "id": "walkDown",
-            "name": "Walk Down",
-            "bind": {
-                "name": "s",
-                "code": "KeyS"
-            }
-        },
-        {
-            "id": "sprint",
-            "name": "Sprint",
-            "bind": {
-                "name": "Shift",
-                "code": "ShiftLeft"
-            }
-        },
-        {
-            "id": "active1",
-            "name": "Active 1",
-            "bind": {
-                "name": "Shift",
-                "code": "ShiftLeft"
-            }
-        },
-        {
-            "id": "active2",
-            "name": "Active 2",
-            "bind": {
-                "name": "Tab",
-                "code": "Tab"
-            }
-        },
-        {
-            "id": "active3",
-            "name": "Active 3",
-            "bind": {
-                "name": "Space",
-                "code": "Space"
-            }
-        },
-        {
-            "id": "activateLevelEditor",
-            "name": "Activate Level Editor",
-            "bind": {
-                "name": "m",
-                "code": "KeyM"
-            }
-        },
-        {
-            "id": "showGrid",
-            "name": "Show Tile Grid (hold)",
-            "bind": {
-                "name": "g",
-                "code": "KeyG"
-            }
-        }
+        ["a", "KeyA"],
+        ["d", "KeyD"],
+        ["w", "KeyW"],
+        ["s", "KeyS"],
+        ["Shift", "ShiftLeft"],
+        ["Shift", "ShiftLeft"],
+        ["Tab", "Tab"],
+        ["Space", "Space"],
+        ["m", "KeyM"],
+        ["g", "KeyG"],
+        ["b", "KeyB"]
     ]; 
 
     static DEFAULT_DECK = () => { return [0, 0, 1, 1, 2] }
@@ -1620,12 +1570,11 @@ export class ArcadeSave {
 
     // keybinds
     resetKeybinds() { this.binds = ArcadeSave.DEFAULT_KEYBINDS };
-    getBind(id) { return this.binds.find(b => b.id == id) };
-    updateBind(id, name, code) {
-        this.binds[this.binds.indexOf(this.binds.find(b => b.id == id))].bind = {
-            "name": name, "code": code
-        };
+    getBind(id) { 
+        const b = this.binds[ArcadeSave.KEYBIND_INDEX[id]];
+        return {"bind": { "name": b[0], "code": b[1] }};
     };
+    updateBind(id, name, code) { this.binds[ArcadeSave.KEYBIND_INDEX[id]] = [name, code] };
 
     // flags
     modifyObjectFlag(id, name, val) {
@@ -1656,25 +1605,25 @@ export class ArcadeSave {
     _deserializeDeck(data) { this.deck = data; };
 
     _serializeInventory() { return this.inventory.serialize() };
-    _deserializeInventory(data) { this.inventory = new Inventory.fromSerialized(this.engine, data) };
+    _deserializeInventory(data) { this.inventory = Inventory.fromSerialized(this.engine, data) };
 
     _serializeFlags() { return this.flags };
     _deserializeFlags(data) { this.flags = data };
 
     async serialize() {
-        return await gzipCompressString(JSON.stringify({
+        return JSON.stringify({
             "binds": this._serializeBinds(),
             "settings": this._serializeSettings(),
             "inventory": this._serializeInventory(),
             "deck": this._serializeDeck(),
             "flags": this._serializeFlags(),
             "version": this.version,
-        }));
+        });;
     };
-    static async fromSerialized(engine, data) {
+    static fromSerialized(engine, data) {
         const save = ArcadeSave._NEW_DEFAULT(engine);
+        const json = JSON.parse(data)
 
-        const json = JSON.parse(await gzipDecompressString(data));
         save._deserializeSettings(json.settings);
         save._deserializeBinds(json.binds);
         save._deserializeInventory(json.inventory);

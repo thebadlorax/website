@@ -799,6 +799,8 @@ class Save {
             days_passed: 0
         };
 
+        this.arcade = null;
+
         this.time = Engine.STARTING_TIME;
 
         this.settings = Save.DEFAULT_SETTINGS();
@@ -815,7 +817,8 @@ class Save {
             "dirt": this.dirt.toBase64(),
             "settings": this.settings,
             "statistics": this.statistics,
-            "time": this.time
+            "time": this.time,
+            "arcade": this.arcade
         }));
     }
     static async fromSerialized(data) {
@@ -827,6 +830,7 @@ class Save {
         save.inventory.forEach(i => save.inventory.push(Item.fromSerialized(i)))
         save.statistics = json.statistics;
         save.time = json.time;
+        save.arcade = json.arcade;
         return save;
     }
 
@@ -841,6 +845,9 @@ class Save {
     async refreshValuesFromEngine(eng) {
         this.dirt = await eng.dirt.simulation.serializeBinary();
         this.time = eng.data.time;
+        if(eng.arcade_game) {
+            if(eng.arcade_game.active) this.arcade = await eng.arcade_game.engine.save.serialize();
+        }
     }
 }
 
@@ -1619,6 +1626,7 @@ class Engine {
                 this.arcade_game.engine.beginUpdating();
             }
             this.arcade_game.active = true;
+            this.arcade_game.engine._resize();
             this.swapScenes("arcade-playing", () => {
                 document.title = ArcadeEngine.NAME;
             })
@@ -2193,26 +2201,46 @@ class Engine {
         arcade_ctx.webkitImageSmoothingEnabled = false;
         arcade_ctx.mozImageSmoothingEnabled = false;
         arcade_ctx.imageSmoothingEnabled = false;
-        if(this.data.arcade_game_data == null) await cache_gamedata()
+        if(this.data.arcade_game_data == null) await cache_gamedata();
         this.arcade_game = {
-            "engine": new ArcadeEngine(this.data.arcade_game_data),
+            "engine": new ArcadeEngine({...this.data.arcade_game_data, "save": this.save.arcade}),
             "ran": false,
             "canvas": arcade_canvas,
             "ctx": arcade_ctx,
             "active": false,
         }
         this.arcade_game.engine.run(arcade_ctx);
-        const e = () => {
+        const e = (silence=false, save=true) => {
             const eng = this.arcade_game.engine;
+            if(save) this.save.refreshValuesFromEngine(this);
             eng.abort_controller.abort()
             eng.kill = true;
 
             this.swapScenes("garden", async () => {
-                this.arcadeInit()
+                if(!silence) this.spawnNotification("arcade progress saved", `don't worry!`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+                this.arcadeInit();
             })
         }
         this.arcade_game.engine.exit = e
         this.arcade_game.engine.reload = e
+        this.arcade_game.engine.garden = {
+            "save": () => {
+                if((performance.now() - this.arcade_game.last_save ?? performance.now()) < Engine.SAVE_COOLDOWN) {
+                    this.spawnNotification("slow your roll pal", `you're on cooldown`, 1*1000, { "color": "rgba(155, 40, 40, 1)"});
+                    return;
+                }
+                this.arcade_game.last_save = performance.now();
+                this.save.refreshValuesFromEngine(this);
+                this.spawnNotification("arcade progress saved", `beep boop`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+            },
+            "wipeData": () => {
+                e(true, false);
+                this.save.arcade = null;
+                this.arcadeInit();
+                this.spawnNotification("arcade progress wiped", `:(`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+            },
+            "spawnNotification": this.spawnNotification
+        }
         this.refreshTitle(this.data.scene);
     }
 
@@ -3010,13 +3038,11 @@ class Engine {
         }
         const bounds = this.getBoundingBox();
 
-        if(!this.data.timePaused) {
+        if(!this.data.timePaused && !this.arcade_game.active) {
             this.data.time += delta * 1000;
 
             if(this.data.time >= this.data.dayLength) this.data.time %= this.data.dayLength;
             const percent = (this.data.time / this.data.dayLength) * 100;
-
-            this.updateEffects(delta);
         
             // modify bg for shadows
             let scene = 6;
@@ -3037,18 +3063,19 @@ class Engine {
                 }
             };
 
-            this.save.statistics.playtime += delta;
-
             if(this.data.dialogue.active) this.data.dialogue.timer += delta;
-
-            if(this.save.settings[Save.settings_index.DO_AUTOSAVES] && !this.data.haltAutosaves) {
-                this.data.timeToNextAutosave -= delta;
-                if(this.data.timeToNextAutosave < 0) {
-                    this.autosave();
-                    this.data.timeToNextAutosave = this.save.settings[Save.settings_index.AUTOSAVE_INTERVAL];
-                }
-            };
+            
         }
+        this.save.statistics.playtime += delta;
+        if(this.save.settings[Save.settings_index.DO_AUTOSAVES] && !this.data.haltAutosaves) {
+            this.data.timeToNextAutosave -= delta;
+            if(this.data.timeToNextAutosave < 0) {
+                this.autosave();
+                this.data.timeToNextAutosave = this.save.settings[Save.settings_index.AUTOSAVE_INTERVAL];
+            }
+        };
+
+        this.updateEffects(delta);
 
         this.allSprites.filter(s => s.scene == this.data.scene).forEach(s => s.anim.update(delta, this));
         this.allSprites.forEach(s => s.extraData.updateFn(delta, this)); // todo: make this not run on every sprite ever?
