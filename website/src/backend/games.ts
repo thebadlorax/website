@@ -11,72 +11,107 @@ import { type ServerWebSocket } from "bun";
 import { LogWizard } from "./logging";
 import { Database } from "./db";
 
-const player_name_positions = [[70, 20], [80, 30], [83, 50], [81, 70], [69, 80], [61, 47]]
-const cardValues: Map<number, number> = new Map([
-    [0, 11],
-    [1, 2],
-    [2, 3],
-    [3, 4],
-    [4, 5],
-    [5, 6],
-    [6, 7],
-    [7, 8],
-    [8, 9],
-    [9, 10],
-    [10, 10],
-    [11, 10],
-    [12, 10],
-    [13, 11],
-    [14, 2],
-    [15, 3],
-    [16, 4],
-    [17, 5],
-    [18, 6],
-    [19, 7],
-    [20, 8],
-    [21, 9],
-    [22, 10],
-    [23, 10],
-    [24, 10],
-    [25, 10],
-    [26, 11],
-    [27, 2],
-    [28, 3],
-    [29, 4],
-    [30, 5],
-    [31, 6],
-    [32, 7],
-    [33, 8],
-    [34, 9],
-    [35, 10],
-    [36, 10],
-    [37, 10],
-    [38, 10],
-    [39, 11],
-    [40, 2],
-    [41, 3],
-    [42, 4],
-    [43, 5],
-    [44, 6],
-    [45, 7],
-    [46, 8],
-    [47, 9],
-    [48, 10],
-    [49, 10],
-    [50, 10],
-    [51, 10],
-]);
+enum CardRank {
+    ACE,
+    TWO,
+    THREE,
+    FOUR,
+    FIVE,
+    SIX,
+    SEVEN,
+    EIGHT,
+    NINE,
+    TEN,
+    JACK,
+    QUEEN,
+    KING
+}; const rankToGenericPoints = (rank: CardRank): number => {
+    if(rank == CardRank.ACE) return 11;
+    if(rank == CardRank.TWO) return 2;
+    if(rank == CardRank.THREE) return 3;
+    if(rank == CardRank.FOUR) return 4;
+    if(rank == CardRank.FIVE) return 5;
+    if(rank == CardRank.SIX) return 6;
+    if(rank == CardRank.SEVEN) return 7;
+    if(rank == CardRank.EIGHT) return 8;
+    if(rank == CardRank.NINE) return 9;
+    if(rank == CardRank.TEN) return 10;
+    if(rank == CardRank.JACK) return 10;
+    if(rank == CardRank.QUEEN) return 10;
+    if(rank == CardRank.KING) return 10;
+    return 0;
+}; const cardRanks: Map<number, CardRank> = new Map([
+    [0,  CardRank.ACE],
+    [1,  CardRank.TWO],
+    [2,  CardRank.THREE],
+    [3,  CardRank.FOUR],
+    [4,  CardRank.FIVE],
+    [5,  CardRank.SIX],
+    [6,  CardRank.SEVEN],
+    [7,  CardRank.EIGHT],
+    [8,  CardRank.NINE],
+    [9,  CardRank.TEN],
+    [10, CardRank.JACK],
+    [11, CardRank.QUEEN],
+    [12, CardRank.KING],
+
+    [13, CardRank.ACE],
+    [14, CardRank.TWO],
+    [15, CardRank.THREE],
+    [16, CardRank.FOUR],
+    [17, CardRank.FIVE],
+    [18, CardRank.SIX],
+    [19, CardRank.SEVEN],
+    [20, CardRank.EIGHT],
+    [21, CardRank.NINE],
+    [22, CardRank.TEN],
+    [23, CardRank.JACK],
+    [24, CardRank.QUEEN],
+    [25, CardRank.KING],
+
+    [26, CardRank.ACE],
+    [27, CardRank.TWO],
+    [28, CardRank.THREE],
+    [29, CardRank.FOUR],
+    [30, CardRank.FIVE],
+    [31, CardRank.SIX],
+    [32, CardRank.SEVEN],
+    [33, CardRank.EIGHT],
+    [34, CardRank.NINE],
+    [35, CardRank.TEN],
+    [36, CardRank.JACK],
+    [37, CardRank.QUEEN],
+    [38, CardRank.KING],
+
+    [39, CardRank.ACE],
+    [40, CardRank.TWO],
+    [41, CardRank.THREE],
+    [42, CardRank.FOUR],
+    [43, CardRank.FIVE],
+    [44, CardRank.SIX],
+    [45, CardRank.SEVEN],
+    [46, CardRank.EIGHT],
+    [47, CardRank.NINE],
+    [48, CardRank.TEN],
+    [49, CardRank.JACK],
+    [50, CardRank.QUEEN],
+    [51, CardRank.KING],
+])
+
+const player_name_positions = [[70, 20], [80, 30], [83, 50], [81, 70], [69, 80], [61, 47]];
 
 export class Deck {
     public cards: Array<number>;
     public id: string = generateRandomString(10)
+    public autoShuffle: boolean = true;
     constructor() {
         this.cards = [...range(0, 52)];
     }
   
     public draw() {
         if(this.cards.length == 0) {
-          this.shuffle();
+            if(!this.autoShuffle) return null;
+            this.shuffle();
         };
         let card = this.cards[Math.floor(Math.random() * this.cards.length)];
         this.cards = this.cards.filter(num => num !== card); 
@@ -87,15 +122,11 @@ export class Deck {
         this.cards = [...range(0, 52)];
     }
 
-    public static getCardValue(cardIndex: number) {
-        return cardValues.get(cardIndex);
-    }
-
     public static evaluateHand(hand: Array<number>): number {
         let ace_count = 0
         let values: Array<number> = []
         hand.forEach(c => {
-            let v = Deck.getCardValue(c);
+            let v = rankToGenericPoints(cardRanks.get(c)!);
             if(!v) return;
             if(v == 11) ace_count += 1;
             else values.push(v);
@@ -214,12 +245,16 @@ class ClientUIElement {
 const DefaultGameInstanceSettings = () => { return {
     monopoly_money: false,
     starting_money: null,
-    max_players: 5
+    max_players: 5,
+    min_players: 1,
+    has_betting: true
 } as GameInstanceSettings }
 type GameInstanceSettings = {
     monopoly_money: boolean,
     starting_money: number | null,
-    max_players: number
+    max_players: number,
+    min_players: number,
+    has_betting: boolean
 }
 
 class GameInstance {
@@ -232,12 +267,14 @@ class GameInstance {
     public markedForDestruction: boolean = false;
     public started: boolean = false;
     public can_join: boolean = true;
+    public can_start: boolean = false;
     public turn_index: number = -1;
 
     public settings: GameInstanceSettings;
     protected casino: CasinoWizard;
     constructor(type: string, owner: Client, casino: CasinoWizard, settings: GameInstanceSettings | null = null) {
-        this.type = type; this.owner = owner; this.casino = casino; settings != null ? this.settings = settings : this.settings = DefaultGameInstanceSettings();
+        this.type = type; this.owner = owner; this.casino = casino; 
+        settings != null ? this.settings = settings : this.settings = DefaultGameInstanceSettings();
     }
 
     async init() {}
@@ -246,6 +283,7 @@ class GameInstance {
         if(this.clients.map(c => c.user.account.id).includes(client.user.account.id)) return;
         this.clients.push(client);
         client.sendPacket(new Packet("instanceEnrollment", this.getInstanceInformation()))
+        this.onClientAmountChange();
         this.onClientEnrollment(client);
     }
     unenrollClient(client: Client) {
@@ -261,14 +299,21 @@ class GameInstance {
             }
         }
         client.sendPacket(new Packet("instanceUnenrollment", {}))
+        this.onClientAmountChange();
         this.onClientUnenrollment(client, index);
     }
 
     sendTableUpdate() {
         this.broadcastPacket(new Packet("refreshTable", {
             "owner": this.owner.getFormatted(),
-            "clients": this.clients.map(c => c.getFormatted())
+            "clients": this.clients.map(c => c.getFormatted()),
+            "canStart": this.can_start
         }))
+    }
+
+    onClientAmountChange() {
+        if(this.clients.length < this.settings.min_players) this.can_start = false;
+        else this.can_start = true;
     }
 
     onClientEnrollment(client: Client) {
@@ -280,9 +325,7 @@ class GameInstance {
     };
 
     onClientUpdateUser(client: Client) {
-        if(this.owner.user.account.id == client.user.account.id) {
-            this.owner = client;
-        }
+        if(this.owner.user.account.id == client.user.account.id) this.owner = client;
         this.sendTableUpdate();
     }
 
@@ -307,10 +350,12 @@ class GameInstance {
         this.casino.broadcast(new Packet("startGame", {}));
         this.onStart();
         this.clients.forEach((c, i) => this.clientOnStart(c, i));
+        this.beforeFinalStart();
         this.progressTurn()
     }
 
     onStart() {}
+    beforeFinalStart() {}
 
     progressTurn() {
         this.turn_index += 1;
@@ -323,6 +368,166 @@ class GameInstance {
     }
 
     clientOnStart(c: Client, i: number) {}
+}
+
+type CuttleClientData = {
+    hand: Array<number>,
+    board: Array<CardRank>,
+    points: number,
+    permanents: Array<CardRank>
+}
+const DefaultCuttleInstanceSettings = () => { return { ...DefaultGameInstanceSettings(), min_players: 2, max_players: 2, has_betting: false } as CuttleInstanceSettings }
+type CuttleInstanceSettings = GameInstanceSettings & {}
+
+class CuttleInstance extends GameInstance {
+    static PERMANENT_CARDS = [CardRank.EIGHT, CardRank.JACK, CardRank.QUEEN, CardRank.KING];
+    static POINT_CARDS = [CardRank.TWO, CardRank.THREE, CardRank.FOUR, CardRank.FIVE, CardRank.SIX, CardRank.SEVEN, CardRank.EIGHT, CardRank.NINE, CardRank.TEN];
+    static POINTS_TO_WIN = [21, 14, 10, 7, 5];
+
+    public client_data: Map<Client, CuttleClientData> = new Map();
+    public discard: Array<number> = new Array();
+    protected first_start: boolean = true;
+
+    override settings: CuttleInstanceSettings;
+    constructor(owner: Client, casino: CasinoWizard, settings: CuttleInstanceSettings | null) {
+        super("cuttle", owner, casino);
+        this.settings = settings ?? DefaultCuttleInstanceSettings();
+    }
+
+    override onClientEnrollment(client: Client) { super.onClientEnrollment(client) }
+
+    clientOnFirstStart(c: Client) { c.sendPacket(new Packet("showPoints", {"flag": false})) }
+
+    override clientOnStart(c: Client, i: number) {
+        const starting = i % 2 == 0;
+        const hand_size = starting ? 5 : 6;
+        const hand = new Array(); for(let x = 0; x < hand_size; x++) hand.push(this.deck.draw());
+        const d = {
+            hand: hand,
+            board: new Array(),
+            permanents: new Array(),
+            points: 0
+        } as CuttleClientData;
+        this.client_data.set(c, d);
+    }
+
+    refreshReceipts() {
+        const c1 = this.clients[0]!;
+        const c2 = this.clients[1]!;
+        const clients = [c1, c2];
+        const data = [this.client_data.get(c1)!, this.client_data.get(c2)!]
+
+        c1.UIElements.filter(ele => ele.data.pos_override == null).forEach(ele => c1.destroyUIElement(ele));
+        c2.UIElements.filter(ele => ele.data.pos_override == null).forEach(ele => c2.destroyUIElement(ele));
+
+        const sendHand = (cindex: number) => {
+            const client = clients[cindex]!;
+            const cdata = data[cindex]!;
+            const is_turn = this.turn_index == cindex;
+            const player_data = this.client_data.get(client)!;
+            player_data.hand.forEach((card, index) => {
+                let n = new ClientUIElement("card", (0.1+(0.09*index)), 0.4, {"w": 0.1, "h": 0.1333, "card": card});
+                n.addEventListener("click", (event) => {
+                    if(!is_turn) return;
+                    this.playPointsCard(client, card);
+                    player_data.hand.splice(index, 1);
+                    this.progressTurn();
+                });
+                //let n2 = new ClientUIElement("card", 0, 0, {"owner_id": c.user.account.id, "position": "absolute", "pos_override": {"x": player_name_positions[i]![1]!+(index*3) + "vw", "y": player_name_positions[i]![0]!+5 + "vw", "w": "54px", "h": "72px"}, "card": c1})
+                client.createUIElement(n);
+
+                if(cindex == 0) c2.createUIElement(new ClientUIElement("card", (0.1+(0.09*index)), 0.8, {"owner_id": client.user.account.id, "w": 0.1, "h": 0.1333, "card": cdata.permanents.includes(CardRank.EIGHT) ? card : "back"}))
+                else c1.createUIElement(new ClientUIElement("card", (0.1+(0.09*index)), 0.8, {"owner_id": client.user.account.id, "w": 0.1, "h": 0.1333, "card": cdata.permanents.includes(CardRank.EIGHT) ? card : "back"}))
+            });
+            client.createUIElement(new ClientUIElement("text", 0.85, 0.25, {"text": `it's ${is_turn ? "" : "not"} your turn${is_turn ? "!" : ""}`}));
+        }
+
+        sendHand(0); sendHand(1);
+    }
+
+    override onStart() {
+        this.deck.autoShuffle = false;
+        if(this.first_start) {
+            this.clients.forEach(c => this.clientOnFirstStart(c));
+            this.first_start = false;
+        }
+    }
+
+    override onClientUnenrollment(client: Client, index: number) {
+        super.onClientUnenrollment(client, index);
+        this.clients.forEach((c, index) => {
+            c.UIElements.filter(ele => ele.type == "card" && ele.data.owner_id == client.user.account.id).forEach(card => {
+                c.destroyUIElement(card);
+            })
+            c.UIElements.filter(ele => ele.type == "card" && ele.data.owner_id == c.user.account.id).forEach((card, i) => {
+                card.data.pos_override = {
+                    "x": player_name_positions[index]![1]!+(i*3) + "vw", 
+                    "y": player_name_positions[index]![0]!+5 + "vw", 
+                    "w": "54px", "h": "72px"
+                }
+                c.updateUIElement(card);
+            })
+        })
+        if(this.turn_index == index) {
+            this.turn_index -= 1;
+            this.progressTurn();
+        }
+    }
+
+    clientOnTurnChange(c: Client, i: number) {}
+
+    reset() {
+        this.turn_index = -1;
+        this.client_data.clear();
+        this.broadcastPacket(new Packet("clearUI", {}))
+        this.startGame();
+    }
+
+    playPointsCard(c: Client, card: number) {
+        const rank = cardRanks.get(card)!;
+        if(!CuttleInstance.POINT_CARDS.includes(rank)) return false;
+        const player_data = this.client_data.get(c)!;
+        const point_value = rankToGenericPoints(rank);
+        player_data.board.push(rank);
+        player_data.points += point_value;
+
+        if(this.hasWon(c)) this.onWin(c);
+        return true;
+    }
+
+    playPermanentCard(c: Client, card: number) {
+        const rank = cardRanks.get(card)!;
+        if(!CuttleInstance.PERMANENT_CARDS.includes(rank)) return false;
+        const player_data = this.client_data.get(c)!;
+        player_data.permanents.push(rank);
+        return true;
+    }
+
+    hasWon(c: Client) {
+        const player_data = this.client_data.get(c)!;
+        const kings = player_data.permanents.filter(p => p == CardRank.KING).length;
+        const points_to_win = CuttleInstance.POINTS_TO_WIN[kings]!;
+        return player_data.points >= points_to_win;
+    }
+
+    onWin(c: Client) {
+        console.log("win !!!");
+        this.reset();
+    }
+
+    onTurnChange() {
+        this.clients.forEach((c, i) => {this.clientOnTurnChange(c, i)})
+    }
+
+    override progressTurn() {
+        this.turn_index == 0 ? this.turn_index = 1 : this.turn_index = 0;
+
+        //const turn_player = this.clients[this.turn_index]!;
+        //const player_data = this.client_data.get(turn_player)!;
+
+        this.refreshReceipts();
+        this.updateClientsOnTurn();
+    }
 }
 
 type BlackjackClientData = {
@@ -382,7 +587,7 @@ class BlackjackInstance extends GameInstance {
 
         c.createUIElement(new ClientUIElement("card", 0, 0, {"dealer": true, "position": "absolute", "pos_override": {"x": player_name_positions[5]![1]! + "vw", "y": player_name_positions[5]![0]!+5 + "vw", "w": "54px", "h": "72px"}, "card": this.dealer_hand[0]}))
         c.createUIElement(new ClientUIElement("card", 0, 0, {"dealer": true, "position": "absolute", "pos_override": {"x": (player_name_positions[5]![1]!+3) + "vw", "y": player_name_positions[5]![0]!+5 + "vw", "w": "54px", "h": "72px"}, "card": "back"}))
-        c.createUIElement(new ClientUIElement("text", 0, 0, {"text": `${Deck.getCardValue(this.dealer_hand[0]!)}?`, "position": "absolute", "pos_override": {"x": player_name_positions[5]![1]! + "vw", "y": player_name_positions[5]![0]!+3 + "vw", "w": "54px", "h": "72px"}}))
+        c.createUIElement(new ClientUIElement("text", 0, 0, {"text": `${rankToGenericPoints(cardRanks.get(this.dealer_hand[0]!)!)}?`, "position": "absolute", "pos_override": {"x": player_name_positions[5]![1]! + "vw", "y": player_name_positions[5]![0]!+3 + "vw", "w": "54px", "h": "72px"}}))
     }
 
     override onStart() {
@@ -643,6 +848,11 @@ export class CasinoWizard {
                 n = new BlackjackInstance(owner, this, s)
                 break;
             }
+            case "cuttle": {
+                let s = DefaultCuttleInstanceSettings();
+                n = new CuttleInstance(owner, this, s);
+                break;
+            }
         }
         if(!n) return null;
         this.instances.push(n);
@@ -751,6 +961,20 @@ export class CasinoWizard {
                 }
                 client.sendPacket(packet.getResponse(200));
                 client.instance.startGame();
+                break;
+            }
+
+            case "setOwner": {
+                const inst = this.instances.find(i => i.clients.includes(client));
+                if(!inst) { client.sendPacket(packet.getResponse(400)); return };
+                if(inst.owner != client) { client.sendPacket(packet.getResponse(400)); return };
+
+                const chosen = inst.clients.find(c => c.user.account.id == packet.data.id);
+                if(!chosen) { client.sendPacket(packet.getResponse(400)); return };
+
+                inst.owner = chosen;
+                client.sendPacket(packet.getResponse(200));
+                inst.sendTableUpdate();
                 break;
             }
 

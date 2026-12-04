@@ -214,7 +214,7 @@
                                 }
                             ],
                             "flags": {
-                                "max_interact_flag": 2
+                                "max_interact_flag": 4
                             }
                         }
                     },

@@ -57,6 +57,7 @@ function showSurveyMenu() {
     document.getElementById("receipt-bg").src = `../res/gambling_balance_survey.png`
     document.getElementById("survey").classList.add("hide");
     document.getElementById("points").classList.add("hide");
+    document.getElementById("receipt-ui").classList.add("hide");
     document.getElementById("survey-div").classList.remove("hide")
     document.getElementById("receipt-snail-racing").style.display = "none";
 }
@@ -65,6 +66,7 @@ function hideSurveyMenu() {
     document.getElementById("receipt-bg").src = "../res/gambling_balance.png"
     document.getElementById("survey").classList.remove("hide")
     document.getElementById("points").classList.remove("hide");
+    document.getElementById("receipt-ui").classList.remove("hide");
     document.getElementById("survey-div").classList.add("hide");
 
     showReceiptMenu(receiptMenu);
@@ -184,7 +186,7 @@ class UIElement {
 
         let p = document.createElement("div");
 
-        const parent = this.data.position == "absolute" ? document.body : document.getElementById("receipt");
+        const parent = this.data.position == "absolute" ? document.body : document.getElementById("receipt-ui");
         const unit = this.data.position_unit??"%";
         switch(this.type) {
             case "button": {
@@ -374,11 +376,11 @@ class Casino {
 
         this.in_game = false;
 
-        this.log_packets = false;
+        this.log_packets = true;
     }
     async init() {
         create_game_button.addEventListener("click", () => {
-            if(this.points > 0) {
+            if(this.points > 0 || game_chooser.value == "cuttle") {
                 create_game_button.style.display = "none";
                 const settings = {};
                 if(mmcb.checked) {
@@ -411,6 +413,7 @@ class Casino {
         join_game_button.addEventListener("click", () => {
             if(this.points > 0) {
                 join_game_button.style.display = "none"
+                console.log(progress_game_chooser.value);
                 this.joinInstance(progress_game_chooser.value);
             }
             else alert("you're too broke")
@@ -421,13 +424,14 @@ class Casino {
 
         this.points = await getPoints() ?? 0;
         this.is_monopoly_money = false;
+        this.showPoints = true;
         this.resetPointsText();
     }
 
     sendPacket(packet) { 
         if(this.log_packets) console.log(`outgoing [${packet.type}]packet, data: ${JSON.stringify(packet.data)}`)
         this.ws.send(packet.format());
-     }
+    }
 
     setupTableUI(data) {
         table_ui.replaceChildren();
@@ -457,9 +461,7 @@ class Casino {
         return n;
     }
 
-    resetPointsText() {
-        points.textContent = `${this.points} points${this.is_monopoly_money ? "*" : ""}`
-    }
+    resetPointsText() { points.textContent = this.showPoints ? `${this.points} points${this.is_monopoly_money ? "*" : ""}` : "" }
 
     onConnect() {
         let user = JSON.parse(window.localStorage.getItem("user"));
@@ -532,7 +534,8 @@ class Casino {
                 document.body.appendChild(leave_button);
 
                 let self = JSON.parse(window.localStorage.getItem("user"));
-                if(self.account.id == packet.data.owner.id) {
+                if(document.getElementById("start_button") != undefined) document.getElementById("start_button").remove();
+                if(self.account.id == packet.data.owner.id && packet.data.canStart) {
                     let start_button = document.createElement("button");
                     start_button.classList.add("uibutton");
                     start_button.style.position = "absolute";
@@ -574,6 +577,11 @@ class Casino {
 
             case "setMonopolyMoney": {
                 this.is_monopoly_money = packet.data.flag
+                break;
+            }
+            case "showPoints": {
+                this.showPoints = packet.data.flag;
+                this.resetPointsText();
                 break;
             }
 

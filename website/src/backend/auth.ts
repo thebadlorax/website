@@ -279,21 +279,17 @@ export class AuthorizationWizard {
     async updateAccount(name: string, pass: string, updated: User) { // todo: updating can corrupt accounts if you take their name
         if(!await this._confirmAccessAndExistance(name, pass)) return undefined;
         let json = await this._getAccounts();
-        if(updated.account.name !== name) {
-            await this.renameAccount(name, pass, updated.account.name);
-        }
         let old = await this.fetchAccount(name, pass);
         if(!old) return undefined;
-        if(!await this.exists(updated.account.name)) old.account.name = sanitize(updated.account.name);
+        if(updated.account.name != old.account.name) await this.renameAccount(name, pass, updated.account.name);
+        old.account.name = sanitize(updated.account.name);
         old.account.pass = sanitize(updated.account.pass);
-        if(updated.account.pass !== pass) {
-            this.log.log(`Changing password for account ${updated.account.name} from ${pass} to ${updated.account.pass}`)
-        }
+        if(updated.account.pass !== pass) this.log.log(`Changing password for account ${updated.account.name} from ${pass} to ${updated.account.pass}`)
         old.settings.display_name = updated.settings.display_name;
         old.settings.color = updated.settings.color;
         old.settings.news_speed = updated.settings.news_speed || 100;
         json[updated.account.name] = userToJSON(old);
-        setTimeout(async () => { this.db.modify("auth", {"users": json}); }, 500);
+        this.db.modify("auth", {"users": json}); //setTimeout(async () => { this.db.modify("auth", {"users": json}); }, 500);
         return updated;
     }
 

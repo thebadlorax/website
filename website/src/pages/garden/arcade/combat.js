@@ -1138,7 +1138,6 @@ export class CombatManager {
                 m.data.amount = m.data.amount = 10;
             }
         }
-        console.log(this.engine.save)
         this.engine.save.inventory.giveItems(rewards);
     
         rewards.forEach((reward, i) => {
@@ -2132,6 +2131,8 @@ export class CombatManager {
     }
 
     exitCombat() {
+        if(this.exited) return;
+        this.exited = true;
         let e = this.engine.renderer.applyEffect("fadeOutIn", {"ms": 600, "blackTime": 50});
         e.onBlack = () => {
             this._exitCombat();
@@ -2141,9 +2142,11 @@ export class CombatManager {
         this.in_combat = false;
         this.engine.renderer.menus.escape_menu.UIElements.find(e => e.data.text == "forfeit").visible = false;
         this.engine.state = "main";
-        document.title = "game name"
+        document.title = "game name";
         this.engine.setKeybinds();
         this.engine.resetControls();
+        this.engine.garden.save();
+        this.exited = false;
     }
 }
 

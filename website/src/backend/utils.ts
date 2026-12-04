@@ -133,3 +133,5 @@ export const asciiToHex = (str) => {
 };
 
 export function sumNumArray(arr: Array<number>) { let val = 0; arr.forEach(num => val += num); return val; }
+
+export const isAscii = (str) => /^[\x00-\x7F]*$/.test(str);

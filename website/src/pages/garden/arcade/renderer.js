@@ -1314,11 +1314,9 @@ export class MenuRegistry {
         let dd = dsm.createUIElement(0.05, 0.42, 0.9, 0.07, "textbutton", {"text":"log engine object to console"});
         dd.onclick = () => { console.log(em.renderer.engine) };
         let sg = dsm.createUIElement(0.05, 0.52, 0.9, 0.07, "textbutton", {"text":"save"});
-        sg.onclick = async () => { em.renderer.engine.garden.save(); };
-        let rpd = dsm.createUIElement(0.05, 0.62, 0.9, 0.07, "textbutton", {"text":"resetPlayerData"});
-        rpd.onclick = () => { em.renderer.engine.conn.send(em.renderer.engine.conn.newPacket("clearData", {
-            "operation": "all"
-        }))};
+        sg.onclick = () => { em.renderer.engine.garden.save(); };
+        let rpd = dsm.createUIElement(0.05, 0.62, 0.9, 0.07, "textbutton", {"text":"wipe data"});
+        rpd.onclick = async () => { await em.renderer.engine.garden.wipeData(); };
         let gi = dsm.createUIElement(0.05, 0.82, 0.9, 0.07, "textbutton", {"text":"give item"});
         gi.onclick = () => { em.renderer.engine.inventory.giveItems([{"type": prompt("type"), "data": JSON.parse(prompt("data"))}])};
         let wc = dsm.createUIElement(0.05, 0.92, 0.9, 0.05, "textbutton", {"text":"win combat"});

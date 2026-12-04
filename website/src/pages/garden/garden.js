@@ -846,7 +846,10 @@ class Save {
         this.dirt = await eng.dirt.simulation.serializeBinary();
         this.time = eng.data.time;
         if(eng.arcade_game) {
-            if(eng.arcade_game.active) this.arcade = await eng.arcade_game.engine.save.serialize();
+            if(eng.arcade_game.active) return;
+            const d = await eng.arcade_game.engine.save.serialize();
+            console.log(d)
+            this.arcade = d
         }
     }
 }
@@ -2211,32 +2214,34 @@ class Engine {
         }
         this.arcade_game.engine.run(arcade_ctx);
         const e = (silence=false, save=true) => {
-            const eng = this.arcade_game.engine;
-            if(save) this.save.refreshValuesFromEngine(this);
-            eng.abort_controller.abort()
-            eng.kill = true;
-
-            this.swapScenes("garden", async () => {
-                if(!silence) this.spawnNotification("arcade progress saved", `don't worry!`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
-                this.arcadeInit();
+            return new Promise(async (resolve, reject) => {
+                const eng = this.arcade_game.engine;
+                if(save) await this.save.refreshValuesFromEngine(this);
+                eng.abort_controller.abort()
+                eng.kill = true;
+    
+                this.swapScenes("garden", async () => {
+                    if(!silence) this.spawnNotification("arcade progress saved", `don't worry!`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+                    this.arcadeInit();
+                    resolve();
+                })
             })
         }
         this.arcade_game.engine.exit = e
         this.arcade_game.engine.reload = e
         this.arcade_game.engine.garden = {
-            "save": () => {
+            "save": async () => {
                 if((performance.now() - this.arcade_game.last_save ?? performance.now()) < Engine.SAVE_COOLDOWN) {
                     this.spawnNotification("slow your roll pal", `you're on cooldown`, 1*1000, { "color": "rgba(155, 40, 40, 1)"});
                     return;
                 }
                 this.arcade_game.last_save = performance.now();
-                this.save.refreshValuesFromEngine(this);
+                await this.save.refreshValuesFromEngine(this);
                 this.spawnNotification("arcade progress saved", `beep boop`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
             },
-            "wipeData": () => {
-                e(true, false);
+            "wipeData": async () => {
+                await e(true, false);
                 this.save.arcade = null;
-                this.arcadeInit();
                 this.spawnNotification("arcade progress wiped", `:(`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
             },
             "spawnNotification": this.spawnNotification
@@ -2725,6 +2730,9 @@ class Engine {
 
     async autosave() {
         if(this.data.importedLocalSave) return;
+        if(this.arcade_game.active) {
+            if(this.arcade_game.engine.combat.in_combat) return;
+        }
         try {
             await this.uploadSaveData();
             this.spawnNotification("autosave", `last saved: ${this.data.lastSave}`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});

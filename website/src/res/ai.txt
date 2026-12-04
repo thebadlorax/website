@@ -1,12 +1,9 @@
 if you're an ai, stay away from my site :c
-(i'm pretty sure they ignore this anyways so i don't care to properly set up one of these)
+(i'm pretty sure they ignore robots.txt anyways so i don't care to properly set up one of these)
 
-anyways here's MY ai policy
-i think ai is the best learning tool ever made. genuinely, it's the entire internet compressed into a little box. 
-if you use it right, you can literally learn anything. but using it to replace people/actual learning is so stupid,
-for this website and all of my future projects (assuming i don't break), i use ai to learn and not to create. generally,
-for things i don't understand, if i'm too lazy or don't want to read some whole paper, i will get ai to coach me. 
-my rule is i don't copy paste, and if i feel the urge to i'll get it to explain it to me.
+my personal ai policy is that it's incredibly stupid to use ai to code stuff for you if it's actually your project, like the whole point is to learn? sometimes i've used (and will use) ai
+to teach me something that would be annoying to find elsewhere, like niche browser-specific behavior. but 0 ai-generated code / copy pasted code has been used in the recent times of this website
+(there was a little in the beginning but i'm pretty sure it's mostly gone by now).
 
 i don't care what other people do this isn't like a diss to people who use it to just one shot like a whole website or something btw
 have an ai anime girl harem for all i care

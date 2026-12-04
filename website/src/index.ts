@@ -1,6 +1,5 @@
 /* LONGER TERM PLANS
- * forum page
- * user generated ads
+ * blog/journal page
  * chat ui rework w/ embedding support
  * voice chat support
  *    would need to host my own webrtc though
@@ -13,9 +12,7 @@
  * more user to user interaction (friends, etc)
  * make the snail races be the same for every viewer (sync up start times)
  * meowl shrine
- * finish webring
  * make an actual dev portfolio on professional.thebadlorax.dev
- *      maybe the website itself is the portfolio in a way, but def have this for my resume and stuff
  * ------
  * improve website hosting experience (neocities)
  * newspaper 
@@ -50,7 +47,7 @@
 import { Glob, $, type ServerWebSocket } from "bun";
 import { resolve } from 'node:path';
 
-import { generateRandomString, clamp, getSubdomain, streamToBlob, asciiToHex } from "./backend/utils";
+import { generateRandomString, clamp, getSubdomain, streamToBlob, asciiToHex, isAscii } from "./backend/utils";
 import { deleteFile, renameFile } from "./backend/file";
 import { Database } from "./backend/db"
 import { CasinoWizard, Deck } from "./backend/games";
@@ -375,7 +372,7 @@ const server = Bun.serve({
             if (!cdFileName) return corsResponse(null, { status: 400 });
             filePath = cdFileName.split("=")[1];
             if (!filePath) return corsResponse(null, { status: 400 });
-            filePath = filePath.replaceAll(".", "").replaceAll("/", "")
+            filePath = filePath.replaceAll(".", "");
             if(filePath.includes("tutorial.txt")) return corsResponse(null, { status: 403 }); 
             await deleteFile(filePath);
             log.log(`User deleted file: ${filePath}`, "API");
@@ -624,7 +621,7 @@ const server = Bun.serve({
             let req_json;
             try { req_json = await req.json(); }
             catch { return corsResponse(null, { status: 401 }); }
-            if(req_json["name"].trim() == ""/* || req_json["name"].trim().length < 4*/) return corsResponse(null, { status: 401 });
+            if(req_json["name"].trim() == ""/* || req_json["name"].trim().length < 4*/ || !isAscii(req_json["name"])) return corsResponse(null, { status: 401 });
             if(await auth.fetchAccount(req_json["name"], req_json["pass"])) return corsResponse(null, { status: 400 });
             let acc = await auth.createAccount(req_json["name"], req_json["pass"]);
             if(!acc) return corsResponse(null, { status: 401 });

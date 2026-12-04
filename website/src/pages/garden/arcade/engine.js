@@ -10,7 +10,6 @@ import { Loader, Camera, Window, Renderer, AnimationManager } from "./renderer.j
 import { Map } from "./map.js";
 import { downloadBlob, pickFile } from "./browser.js";
 import { Card, CardManager, CombatManager } from "./combat.js";
-import { gzipCompressString, gzipDecompressString } from "../../mini/mini-common.js";
 
 import { clamp } from "../../common.js";
 
