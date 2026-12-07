@@ -376,22 +376,27 @@ type CuttleClientData = {
     points: number,
     permanents: Array<CardRank>
 }
-const DefaultCuttleInstanceSettings = () => { return { ...DefaultGameInstanceSettings(), min_players: 2, max_players: 2, has_betting: false } as CuttleInstanceSettings }
-type CuttleInstanceSettings = GameInstanceSettings & {}
+const DefaultCuttleInstanceSettings = () => { return { ...DefaultGameInstanceSettings(), min_players: 2, max_players: 2, has_betting: false, points_to_win: 21 } as CuttleInstanceSettings }
+type CuttleInstanceSettings = GameInstanceSettings & {
+    points_to_win: number
+}
 
 class CuttleInstance extends GameInstance {
     static PERMANENT_CARDS = [CardRank.EIGHT, CardRank.JACK, CardRank.QUEEN, CardRank.KING];
     static POINT_CARDS = [CardRank.TWO, CardRank.THREE, CardRank.FOUR, CardRank.FIVE, CardRank.SIX, CardRank.SEVEN, CardRank.EIGHT, CardRank.NINE, CardRank.TEN];
-    static POINTS_TO_WIN = [21, 14, 10, 7, 5];
+    static ONEOFF_CARDS = [CardRank.ACE].concat(CuttleInstance.PERMANENT_CARDS).concat(CuttleInstance.POINT_CARDS).filter(c => ![CardRank.TEN].includes(c))
+    static POINTS_MODIFIERS_BY_KING = [0, -7, -11, -14, -16]; // 21 14 10 7 5
 
     public client_data: Map<Client, CuttleClientData> = new Map();
     public discard: Array<number> = new Array();
     protected first_start: boolean = true;
+    protected POINTS_TO_WIN: Array<number> = new Array();
 
     override settings: CuttleInstanceSettings;
     constructor(owner: Client, casino: CasinoWizard, settings: CuttleInstanceSettings | null) {
         super("cuttle", owner, casino);
         this.settings = settings ?? DefaultCuttleInstanceSettings();
+        CuttleInstance.POINTS_MODIFIERS_BY_KING.forEach(k => this.POINTS_TO_WIN.push(this.settings.points_to_win+k));
     }
 
     override onClientEnrollment(client: Client) { super.onClientEnrollment(client) }
@@ -411,14 +416,14 @@ class CuttleInstance extends GameInstance {
         this.client_data.set(c, d);
     }
 
-    refreshReceipts() {
+    refreshReceipt(indices: Array<number> = [0, 1]) {
         const c1 = this.clients[0]!;
         const c2 = this.clients[1]!;
         const clients = [c1, c2];
         const data = [this.client_data.get(c1)!, this.client_data.get(c2)!]
 
-        c1.UIElements.filter(ele => ele.data.pos_override == null).forEach(ele => c1.destroyUIElement(ele));
-        c2.UIElements.filter(ele => ele.data.pos_override == null).forEach(ele => c2.destroyUIElement(ele));
+        if(indices[0]) c1.UIElements.filter(ele => ele.data.pos_override == null).forEach(ele => c1.destroyUIElement(ele));
+        if(indices[1]) c2.UIElements.filter(ele => ele.data.pos_override == null).forEach(ele => c2.destroyUIElement(ele));
 
         const sendHand = (cindex: number) => {
             const client = clients[cindex]!;
@@ -429,9 +434,7 @@ class CuttleInstance extends GameInstance {
                 let n = new ClientUIElement("card", (0.1+(0.09*index)), 0.4, {"w": 0.1, "h": 0.1333, "card": card});
                 n.addEventListener("click", (event) => {
                     if(!is_turn) return;
-                    this.playPointsCard(client, card);
-                    player_data.hand.splice(index, 1);
-                    this.progressTurn();
+                    this.spawnCardInterface(client, card, index, cindex)
                 });
                 //let n2 = new ClientUIElement("card", 0, 0, {"owner_id": c.user.account.id, "position": "absolute", "pos_override": {"x": player_name_positions[i]![1]!+(index*3) + "vw", "y": player_name_positions[i]![0]!+5 + "vw", "w": "54px", "h": "72px"}, "card": c1})
                 client.createUIElement(n);
@@ -439,10 +442,18 @@ class CuttleInstance extends GameInstance {
                 if(cindex == 0) c2.createUIElement(new ClientUIElement("card", (0.1+(0.09*index)), 0.8, {"owner_id": client.user.account.id, "w": 0.1, "h": 0.1333, "card": cdata.permanents.includes(CardRank.EIGHT) ? card : "back"}))
                 else c1.createUIElement(new ClientUIElement("card", (0.1+(0.09*index)), 0.8, {"owner_id": client.user.account.id, "w": 0.1, "h": 0.1333, "card": cdata.permanents.includes(CardRank.EIGHT) ? card : "back"}))
             });
-            client.createUIElement(new ClientUIElement("text", 0.85, 0.25, {"text": `it's ${is_turn ? "" : "not"} your turn${is_turn ? "!" : ""}`}));
+            client.createUIElement(new ClientUIElement("text", 0.82, 0.25, {"text": `it's ${is_turn ? "" : "not"} your turn${is_turn ? "!" : ""}`}));
         }
+        indices.forEach(i => sendHand(i));
+    }
 
-        sendHand(0); sendHand(1);
+    spawnCardInterface(c: Client, card: number, hand_index: number, client_index: number) {
+        //this.refreshReceipt([client_index]);
+        const rank = cardRanks.get(card)!
+        const can_points = CuttleInstance.POINT_CARDS.includes(rank);
+        const can_oneoff = CuttleInstance.ONEOFF_CARDS.includes(rank);
+
+        console.log(can_points, can_oneoff)
     }
 
     override onStart() {
@@ -455,23 +466,8 @@ class CuttleInstance extends GameInstance {
 
     override onClientUnenrollment(client: Client, index: number) {
         super.onClientUnenrollment(client, index);
-        this.clients.forEach((c, index) => {
-            c.UIElements.filter(ele => ele.type == "card" && ele.data.owner_id == client.user.account.id).forEach(card => {
-                c.destroyUIElement(card);
-            })
-            c.UIElements.filter(ele => ele.type == "card" && ele.data.owner_id == c.user.account.id).forEach((card, i) => {
-                card.data.pos_override = {
-                    "x": player_name_positions[index]![1]!+(i*3) + "vw", 
-                    "y": player_name_positions[index]![0]!+5 + "vw", 
-                    "w": "54px", "h": "72px"
-                }
-                c.updateUIElement(card);
-            })
-        })
-        if(this.turn_index == index) {
-            this.turn_index -= 1;
-            this.progressTurn();
-        }
+
+        this.clients.forEach(c => this.unenrollClient(c));
     }
 
     clientOnTurnChange(c: Client, i: number) {}
@@ -506,7 +502,7 @@ class CuttleInstance extends GameInstance {
     hasWon(c: Client) {
         const player_data = this.client_data.get(c)!;
         const kings = player_data.permanents.filter(p => p == CardRank.KING).length;
-        const points_to_win = CuttleInstance.POINTS_TO_WIN[kings]!;
+        const points_to_win = this.POINTS_TO_WIN[kings]!;
         return player_data.points >= points_to_win;
     }
 
@@ -525,7 +521,7 @@ class CuttleInstance extends GameInstance {
         //const turn_player = this.clients[this.turn_index]!;
         //const player_data = this.client_data.get(turn_player)!;
 
-        this.refreshReceipts();
+        this.refreshReceipt();
         this.updateClientsOnTurn();
     }
 }

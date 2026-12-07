@@ -846,9 +846,7 @@ class Save {
         this.dirt = await eng.dirt.simulation.serializeBinary();
         this.time = eng.data.time;
         if(eng.arcade_game) {
-            if(eng.arcade_game.active) return;
             const d = await eng.arcade_game.engine.save.serialize();
-            console.log(d)
             this.arcade = d
         }
     }
@@ -1843,7 +1841,7 @@ class Engine {
 
                 await this.swapSave(next_save);
                 this.swapScenes("garden", async () => {
-                    this.resetLocal();
+                    await this.resetLocal();
                     await this.refreshSave();
                     await this.refreshSaveInformation();
                     this.spawnNotification(notif_text[0], notif_text[1], 3*1000, { "color": "rgba(255, 255, 255, 1)"})
@@ -2143,8 +2141,6 @@ class Engine {
         this.globalClickboxes.push(cut_diagram_clickbox);
         this.data.promptObject.cutDiagramClickbox = cut_diagram_clickbox;
 
-        await this.arcadeInit();
-
         document.title = "the garden"
         console.log("finished initializing")
     }
@@ -2221,6 +2217,7 @@ class Engine {
                 eng.kill = true;
     
                 this.swapScenes("garden", async () => {
+                    await this.uploadSaveData();
                     if(!silence) this.spawnNotification("arcade progress saved", `don't worry!`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
                     this.arcadeInit();
                     resolve();
@@ -2236,15 +2233,17 @@ class Engine {
                     return;
                 }
                 this.arcade_game.last_save = performance.now();
-                await this.save.refreshValuesFromEngine(this);
+                await this.uploadSaveData();
                 this.spawnNotification("arcade progress saved", `beep boop`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+                //console.log(this.save.arcade)
             },
             "wipeData": async () => {
                 await e(true, false);
                 this.save.arcade = null;
                 this.spawnNotification("arcade progress wiped", `:(`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
             },
-            "spawnNotification": this.spawnNotification
+            "spawnNotification": this.spawnNotification,
+            "active": () => { return this.arcade_game.active }
         }
         this.refreshTitle(this.data.scene);
     }
@@ -3362,15 +3361,17 @@ class Engine {
         if(save_data != null) {
             this.save = await Save.fromSerialized(save_data);
             await this.save.refreshValuesInEngine(this);
+            await this.arcadeInit();
         }
         else {
             this.save = new Save();
             console.log("fresh save");
             this.spawnNotification("welcome to hell", "first join the game", 5*1000, { "color": "rgba(252, 220, 92, 1)" })
             await this.save.refreshValuesInEngine(this);
-            await this.uploadSaveData()
+            await this.arcadeInit();
+            await this.uploadSaveData();
         }
-        await this.refreshSaveInformation()
+        await this.refreshSaveInformation();
     }
 
     getLocalSaveInformation() {

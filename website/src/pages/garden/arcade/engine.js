@@ -715,6 +715,8 @@ export class ArcadeEngine {
     
         this.camera.worldWidth  = this.camera.map.cols * this.camera.map.tsize;
         this.camera.worldHeight = this.camera.map.rows * this.camera.map.tsize;
+
+        if(this.garden.active()) this.renderer.render(); // for some reason resizing this canvas in particular clears the draw buffer
     };
 
     exit() {
@@ -1610,14 +1612,15 @@ export class ArcadeSave {
     _deserializeFlags(data) { this.flags = data };
 
     async serialize() {
-        return JSON.stringify({
+        const d = JSON.stringify({
             "binds": this._serializeBinds(),
             "settings": this._serializeSettings(),
             "inventory": this._serializeInventory(),
             "deck": this._serializeDeck(),
             "flags": this._serializeFlags(),
             "version": this.version,
-        });;
+        });
+        return d;
     };
     static fromSerialized(engine, data) {
         const save = ArcadeSave._NEW_DEFAULT(engine);

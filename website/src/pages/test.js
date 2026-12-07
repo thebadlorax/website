@@ -8,6 +8,9 @@ for(let x = 0; x <= t.length; x++) {
 }
 t[0] = false;
 
+let a = [];
 t.forEach((t, i) => {
-    if(t) console.log(i)
+    if(t) a.push(i)
 })
+
+console.log(a)

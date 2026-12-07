@@ -553,7 +553,7 @@ const server = Bun.serve({
             return corsResponse("WebSocket upgrade failed", { status: 400 });
           case "/chat/emojis":
             try {
-              const emojis = Bun.file("src/res/emojis.json"); // path to your JSON
+              const emojis = Bun.file("src/res/emojis.json");
               return corsResponse(emojis, {
                 headers: {
                   "Content-Type": "application/json",

@@ -413,7 +413,6 @@ class Casino {
         join_game_button.addEventListener("click", () => {
             if(this.points > 0) {
                 join_game_button.style.display = "none"
-                console.log(progress_game_chooser.value);
                 this.joinInstance(progress_game_chooser.value);
             }
             else alert("you're too broke")
@@ -421,11 +420,28 @@ class Casino {
         progress_game_chooser.addEventListener("change", () => {
             this.sendPacket(new Packet("getTableInformation", {"id": progress_game_chooser.value}));
         });
+        game_chooser.addEventListener("change", () => {
+            this.refreshSettingsDisplay();
+        })
 
         this.points = await getPoints() ?? 0;
         this.is_monopoly_money = false;
         this.showPoints = true;
         this.resetPointsText();
+        this.refreshSettingsDisplay();
+    }
+
+    refreshSettingsDisplay() {
+        switch(game_chooser.value) {
+            case "cuttle": {
+                settings_button.style.display = "none";
+                break;
+            }
+            default: {
+                settings_button.style.display = "block";
+                break;
+            }
+        }
     }
 
     sendPacket(packet) { 
@@ -506,6 +522,8 @@ class Casino {
                 try { leave_button.remove(); }
                 catch {}
                 this.ui.clearUI();
+
+                if(document.getElementById("leave_button") != undefined) document.getElementById("leave_button").remove();
                 break;
             }
 
