@@ -4,7 +4,7 @@
  * copyright 2026
 */
 
-// DICK (Dynamically Interactive ClicK-based) Engine
+// DICK (Dynamic Interactive ClicK-based) Engine
 
 /* TODO:
  * compress settings portion of the save file
@@ -27,6 +27,7 @@
  *  -> if it's actually random and not tied to certain actions how will it end?
  *  -> release in chapters?
  * puzzles -> promptobjects?
+ * transmutations
 */
 
 /* SPRITE RENDER LAYERS:
@@ -41,11 +42,12 @@ import {
     Loader, drawRotatedImage, getRandomFromList, easeOutBack, easeInBack, 
     gzipCompressString, gzipDecompressString, downloadBlob, pickFile, trackPromise,
     asyncIDBwaitForTransactionCompletion, gzipCompressUInt8, gzipDecompressUInt8,
-    generateRandomString
+    generateRandomString, shuffle
 } from "../mini/mini-common.js";
 import { Vector, Maths, Rect2D, PhysicsContext2D, PhysicsSquare2D, getSquareAsVertices, getRandomPointInRect } from "../mini/maths.js";
 import { getApiLink, clamp, formatSeconds, formatNumber, checkIfDisabled } from "../common.js";
 import { ArcadeEngine } from "./arcade/engine.js";
+import { EssotereEngine } from "./essoterre/engine.js";
 
 if(window.localStorage.getItem("user") == null) {
     alert("make an account");
@@ -268,9 +270,9 @@ class DirtSimulation {
         this.updated = new Uint8Array(size);
     }
 
-    setBounds(bounds) { this.bounds = bounds; }
+    setBounds(bounds) { this.bounds = bounds }
 
-    index(x, y) { return y * this.gridWidth + x; }
+    index(x, y) { return y * this.gridWidth + x }
 
     isInside(x, y) {
         const cx = this.gridWidth / 2;
@@ -292,6 +294,10 @@ class DirtSimulation {
         if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return true;
         if (!this.isInside(x, y)) return true;
         return this.grid[this.index(x, y)] === 1;
+    }
+
+    isInsideSimulation(gx, gy) {
+        return !(gx < 0 || gx >= this.gridWidth || gy < 0 || gy >= this.gridHeight || !this.isInside(gx, gy));
     }
 
     set(x, y, value) {
@@ -325,7 +331,57 @@ class DirtSimulation {
         this.progress[from] = 0;
     }
 
-    updateCell(x, y, delta) {    
+    getRadiusData(gx, gy, radius) {
+        const found_types = new Map();
+        let total = 0;
+
+        for(let y = 0; y < this.gridHeight; y++) {
+            for(let x = 0; x < this.gridWidth; x++) {
+                const dx = x + 0.5 - gx;
+                const dy = y + 0.5 - gy;
+
+                const inside = dx * dx + dy * dy <= radius * radius;
+                if(!inside) continue;
+
+                const i = this.index(x, y);
+                const type = this.types[i];
+                const exists = this.grid[i] !== 0;
+                if(!exists) continue;
+                total++;
+
+                if(found_types.get(type) == null) found_types.set(type, 0);
+                found_types.set(type, found_types.get(type)+1);
+            }
+        }
+
+        const percentages = new Array();
+        found_types.entries().map(e => e[1]).forEach(n => {
+            percentages.push(n/total);
+        })
+
+        return {
+            "type_count": found_types,
+            "total": total,
+            "percentages": percentages
+        };
+    }
+
+    canSeeTheSky(gx, gy, tolerance, yoff, size) {
+        let found = 0;
+        for(let x = -size; x < size; x++) {
+            for(let y = -size; y < size; y++) {
+                const nx = gx + x;
+                const ny = gy + y - yoff;
+
+                const i = this.index(nx, ny);
+                const exists = this.grid[i] !== 0;
+                if(exists) found++;
+            }
+        }
+        return found <= tolerance;
+    }
+
+    updateCell(x, y, delta) {
         const i = this.index(x, y);
     
         if (this.updated[i]) return;
@@ -355,12 +411,16 @@ class DirtSimulation {
     
         const leftOpen = !this.isSolid(x - 1, y + 1);
         const rightOpen = !this.isSolid(x + 1, y + 1);
+        const downOpen = !this.isSolid(x, y+1);
     
         if (leftOpen || rightOpen) {
             let dir; if (leftOpen && rightOpen) dir = Math.random() < 0.5 ? -1 : 1;
             else dir = leftOpen ? -1 : 1;
     
             this.moveCell(x, y, x + dir, y + 1);
+            return;
+        } else if(downOpen) {
+            this.moveCell(x, y, x, y + 1);
             return;
         }
     
@@ -375,7 +435,6 @@ class DirtSimulation {
             const scaleX = this.gridWidth / this.bounds.w;
             const scaleY = this.gridHeight / this.bounds.h;
     
-            // Subtract bounds.x and bounds.y before scaling to map screen mouse to grid coords
             const localMouseX = this.mousePos[0] - this.bounds.x;
             const localMouseY = this.mousePos[1] - this.bounds.y;
     
@@ -511,6 +570,8 @@ class Animation {
         this.hasCompleted = false;
         this.repeat = true;
 
+        this.random = false;
+
         this.timer = 0;
         this.frame = 0;
     }
@@ -542,6 +603,7 @@ class Animation {
                 if(this.repeat) {
                     this.reset()
                 }
+                if(this.random) this.frames = shuffle(this.frames);
                 return;
             }
             this.frame += 1;
@@ -709,6 +771,10 @@ class Clickbox {
     }
     withExitFn(fn) {
         this.extraData.exitFn = fn;
+        return this;
+    }
+    withReleaseFn(fn) {
+        this.extraData.releaseFn = fn;
         return this;
     }
 }
@@ -1052,6 +1118,12 @@ const plantData = {
     "grass": {
         "seeds": {
             "art": "garden-art-44"
+        },
+        "plant_requirments": {
+            "type_percentages": [1], // only dirt
+            "type_tolerance": 0.1,
+            "exposed_to_sky": true,
+            "total_needed": 60
         }
     }
 }
@@ -1416,13 +1488,46 @@ const sceneData = {
             }).withExitFn((eng) => { eng.spriteMap.overwrite_door.anim.resetAndChangeAnim("idle") })
         ]
     },
-    "arcade-playing": {
+    "arcade": {
         "renderFn": (eng) => {
             const ctx = eng.ctx;
             const bb = eng.getBoundingBox();
     
-            ctx.drawImage(eng.arcade_game.canvas, 0, 0, window.innerWidth, window.innerHeight);
+            ctx.drawImage(eng.loader.getImage("garden-art-53"), 0, 0, 512, 512, bb.x, bb.y, bb.w, bb.h);
         },
+        "clickboxes": [
+            new Clickbox(new Rect2D(Vector.two(0.3, 0.35), 0.27, 0.38), async (eng) => { 
+                eng.launchArcade();
+            })
+        ],
+        "sprites": [
+            {
+                "id": "arcade-machine",
+                "rect": new Rect2D(Vector.two(0, 0), 1, 1),
+                "animations": [
+                    {
+                        "key": "idle",
+                        "images": ["garden-art-55", "garden-art-56", "garden-art-57", "garden-art-58", "garden-art-59", "garden-art-60", "garden-art-61", "garden-art-62", "garden-art-63", "garden-art-64"],
+                        "speed": 0.07,
+                        "random": true,
+                        "repeat": true
+                    }
+                ]
+            },
+        ],
+        "movement": {
+            "down": (eng) => {
+                eng.swapScenes("garden")
+            }
+        },
+    },
+    "arcade-playing": {
+        "renderFn": (eng) => { eng.ctx.drawImage(eng.arcade_game.canvas, 0, 0, window.innerWidth, window.innerHeight) },
+        "clickboxes": [],
+        "fullscreen": true
+    },
+    "essoterre": {
+        "renderFn": (eng) => { eng.ctx.drawImage(eng.arcade_game.canvas, 0, 0, window.innerWidth, window.innerHeight) },
         "clickboxes": [],
         "fullscreen": true
     }
@@ -1439,7 +1544,7 @@ class Engine {
     static VERSION = [0, 0, 1]; 
     static VERSION_TEXT = `v${Engine.VERSION[0]}.${Engine.VERSION[1]}.${Engine.VERSION[2]}`;
 
-    static DIALOGUE_FONT_SCALING = 0.04;
+    static DIALOGUE_FONT_SCALING = 0.045;
 
     constructor(ctx) {
         this.ctx = ctx;
@@ -1491,12 +1596,16 @@ class Engine {
             "lastSave": new Date().toLocaleTimeString(),
             "lastSavePerf": performance.now(),
             "timeToNextAutosave": null,
-            "wantsToWipe": false,
+            "wantsToWipe": false, 
             "blockClickboxes": false,
             "lastHandlerPressed": null,
             "haltAutosaves": false,
             "frame": 0,
             "importedLocalSave": false,
+            "tempCursor": {
+                "cursor": null,
+                "time": null
+            },
             "hands": {
                 "yVel": null,
                 "clamp": [null, null],
@@ -1613,25 +1722,19 @@ class Engine {
         this.ctx.imageSmoothingEnabled = false;
         this.refreshBounds();
         await this.initIndexedDB();
-        this.keyboard.listenForEvents(["Space", "KeyS", "KeyC", "KeyD", "KeyU", "KeyP", "KeyA"]);
+        this.keyboard.listenForEvents(["Space", "KeyS", "KeyC", "KeyD", "KeyU", "KeyP", "KeyA", "KeyE"]);
         this.keyboard.setFunctionOnKeyPress("Space", () => {
             if(this.data.scene != "garden") return;
             this.toggleHands();
         })
 
         this.keyboard.setFunctionOnKeyPress("KeyA", async () => {
-            if(this.arcade_game.active) return;
-            if(!this.arcade_game.ran) {
-                this.arcade_game.engine.setKeybinds();
-                this.arcade_game.engine.resetControls();
-                this.arcade_game.engine.beginUpdating();
-            }
-            this.arcade_game.active = true;
-            this.arcade_game.engine._resize();
-            this.swapScenes("arcade-playing", () => {
-                document.title = ArcadeEngine.NAME;
-            })
+            if(["arcade", "arcade-playing"].includes(this.data.scene)) return;
+            this.swapScenes("arcade", () => {})
         });
+        this.keyboard.setFunctionOnKeyPress("KeyE", async () => {
+            await this.launchEssoterre();
+        })
         this.keyboard.setFunctionOnKeyPress("KeyS", async () => {
             if(this.arcade_game.active) return;
             try {
@@ -2099,10 +2202,53 @@ class Engine {
         this.globalClickboxes = this.globalClickboxes.concat(this.hand_clickboxes).reverse();
 
         const seed_pack_seed_clickbox = new Clickbox(new Rect2D(Vector.two(0.5, 0.5), 0.1, 0.1), () => {})
-            .isImportant().isActive(false).isMovable().restrictAxiesOfMovement(true, true, true, true);
+            .isImportant().isActive(false).isMovable().restrictAxiesOfMovement(true, true, true, true)
+            .withReleaseFn(() => {
+                const e = this.dirt.simulation;
+                
+                const scaleX = e.gridWidth / e.bounds.w;
+                const scaleY = e.gridHeight / e.bounds.h;
+
+                const b = seed_pack_seed_clickbox.getBounds(bounds);
+        
+                const lx = (b.x + (b.w/2)) - e.bounds.x;
+                const ly = (b.y + (b.h/2)) - e.bounds.y;
+        
+                const gx = Math.floor(lx * scaleX);
+                const gy = Math.floor(ly * scaleY);
+
+                const sky = e.canSeeTheSky(gx, gy, 20, 10, 3);
+                const r = e.getRadiusData(gx, gy, 5);
+
+                const reqs = plantData.grass.plant_requirments;
+
+                let err = false
+                const error = () => {
+                    err = true;
+
+                    if(e.isInsideSimulation(gx, gy)) {
+                        this.data.tempCursor.cursor = "not-allowed";
+                        this.data.tempCursor.time = 0.5;
+                    }
+                }
+
+                if(reqs.exposed_to_sky != sky) error();
+                if(r.total < reqs.total_needed) error();
+                let types_ok = true;
+                reqs.type_percentages.forEach((n, i) => {
+                    const found = r.percentages[i];
+                    if(!found) types_ok = false;
+                    if(Math.abs(n-found) > reqs.type_tolerance) types_ok = false;
+                })
+                if(!types_ok) error();
+                if(err) return;
+
+                console.log("yay")
+        });
         seed_pack_seed_clickbox.extraData.moveFn = () => {
             const seed = this.spriteMap.seed;
             if(seed.extraData.glowStrength > 0) seed.extraData.glowStrength -= 0.07;
+            this.data.tempCursor.cursor = null;
             seed.rect.pos.xySetIp(seed_pack_seed_clickbox.rect.pos.x-.2, seed_pack_seed_clickbox.rect.pos.y-.2);
         }
         this.globalClickboxes.push(seed_pack_seed_clickbox);
@@ -2186,6 +2332,17 @@ class Engine {
         window.requestAnimationFrame(this.tick.bind(this));
     }
 
+    launchArcade() {
+        if(this.arcade_game.active) return;
+        if(!this.arcade_game.ran) {
+            this.arcade_game.engine.setKeybinds();
+            this.arcade_game.engine.resetControls();
+            this.arcade_game.engine.beginUpdating();
+        }
+        this.arcade_game.active = true;
+        this.arcade_game.engine._resize();
+        this.swapScenes("arcade-playing", () => { document.title = ArcadeEngine.NAME })
+    }
     async arcadeInit() {
         const cache_gamedata = async () => {
             const user = JSON.parse(window.localStorage.getItem("user"));
@@ -2212,13 +2369,17 @@ class Engine {
         const e = (silence=false, save=true) => {
             return new Promise(async (resolve, reject) => {
                 const eng = this.arcade_game.engine;
+
+                const has_progress = await this.arcade_game.engine.save.serialize() != this.save.arcade;
                 if(save) await this.save.refreshValuesFromEngine(this);
                 eng.abort_controller.abort()
                 eng.kill = true;
     
-                this.swapScenes("garden", async () => {
-                    await this.uploadSaveData();
-                    if(!silence) this.spawnNotification("arcade progress saved", `don't worry!`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+                this.swapScenes("arcade", async () => {
+                    if(has_progress) {
+                        await this.uploadSaveData();
+                        if(!silence) this.spawnNotification("arcade progress saved", `don't worry!`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+                    }
                     this.arcadeInit();
                     resolve();
                 })
@@ -2246,6 +2407,39 @@ class Engine {
             "active": () => { return this.arcade_game.active }
         }
         this.refreshTitle(this.data.scene);
+    }
+
+    async launchEssoterre() {
+        if(this.essoterre != null) return;
+        const essoterre_canvas = document.createElement("canvas");
+        essoterre_canvas.width = window.innerWidth;
+        essoterre_canvas.height = window.innerHeight;
+        const essoterre_ctx = essoterre_canvas.getContext("2d");
+        essoterre_ctx.webkitImageSmoothingEnabled = false;
+        essoterre_ctx.mozImageSmoothingEnabled = false;
+        essoterre_ctx.imageSmoothingEnabled = false;
+        this.essoterre = {
+            "canvas": essoterre_canvas,
+            "ctx": essoterre_ctx,
+            "engine": new EssotereEngine(essoterre_ctx)
+        };
+        this.essoterre.exit = () => {
+            return new Promise(async (resolve, reject) => {
+                const eng = this.essoterre.engine;
+
+                eng.abort_controller.abort()
+                eng.kill = true;
+    
+                this.swapScenes("arcade", async () => {
+                    this.essoterre = null;
+                    resolve();
+                })
+            })
+        }
+        await this.essoterre.engine.init();
+
+        this.essoterre.engine._resize();
+        this.swapScenes("essoterre", () => {  })
     }
 
     toggleHands() {
@@ -2363,6 +2557,7 @@ class Engine {
                 s.animations.forEach(a => {
                     const anim = new Animation(this.loader.fromList(a.images), a.speed).repeats(a.repeat ?? true);
                     if(a.onComplete != null) anim.onComplete = a.onComplete;
+                    if(a.random) anim.random = true;
                     animator.addAnim(anim, a.key);
                 })
                 const sprite = this.createSprite(s.rect, animator, scene).isHidden(s.hidden ?? false);
@@ -2386,7 +2581,7 @@ class Engine {
 
             if(this.save.settings[9] && seed.extraData.glowStrength > 0) {
                 ctx.save()
-                ctx.shadowColor = `rgba(255, 255, 255, ${seed.extraData.glowStrength})`;
+                ctx.shadowColor = `rgba(${seed.extraData.glowColor ?? "255, 255, 255"}, ${seed.extraData.glowStrength})`;
                 ctx.shadowBlur = 20;
                 ctx.shadowOffsetX = 0;
                 ctx.shadowOffsetY = 0;
@@ -2542,6 +2737,11 @@ class Engine {
 
         this.arcade_game.canvas.width = canvas.width;
         this.arcade_game.canvas.height = canvas.height;
+
+        if(this.essoterre != null) {
+            this.essoterre.canvas.width = canvas.width;
+            this.essoterre.canvas.height = canvas.height;
+        }
 
         this.refreshBounds();
 
@@ -2770,7 +2970,7 @@ class Engine {
             ctx.font = `normal ${dialogue_font_size}px Jersey20`;
             const line = this.data.dialogue.data.lines[this.data.dialogue.line].text;
             const characters = line.slice(0, this.data.dialogue.timer / this.data.dialogue.speed * 1000)
-            this.drawTextWrap(characters, dialogue_rect.pos.x+(dialogue_font_size/2), dialogue_rect.pos.y+dialogue_font_size, dialogue_rect.w, dialogue_font_size);
+            this.drawTextWrap(characters, dialogue_rect.pos.x+(dialogue_font_size/2), dialogue_rect.pos.y+dialogue_font_size, dialogue_rect.w-bb.w*0.05, dialogue_font_size);
         }
 
         if(this.data.scenetime == 6) ctx.filter = `brightness(50%)`
@@ -3009,6 +3209,7 @@ class Engine {
     onRelease() {
         const hc = this.data.heldClickbox;
         if(hc != null) {
+            if(hc.extraData.releaseFn != null) hc.extraData.releaseFn();
             if(hc.cursor == "grabbing") hc.withCursorStyle("grab");
             this.data.heldClickbox = null;
         }
@@ -3228,6 +3429,13 @@ class Engine {
                 document.body.style.cursor = c.cursor;
             }
         });
+
+        if(this.data.tempCursor.cursor != null) {
+            this.data.tempCursor.time -= delta;
+            if(this.data.tempCursor.time <= 0) this.data.tempCursor.cursor = null;
+
+            document.body.style.cursor = this.data.tempCursor.cursor;
+        }
     }
 
     resetLocal() {

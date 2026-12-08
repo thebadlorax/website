@@ -186,7 +186,7 @@ class Renderer {
     }
 }
 
-class EssotereEngine {
+export class EssotereEngine {
     constructor(ctx) {
         this.ctx = ctx;
         this.loader = new Loader();
@@ -197,6 +197,8 @@ class EssotereEngine {
 
         this.mousePressed = false;
         this.mousePos = vec.two(0, 0);
+
+        this.abort_controller = new AbortController();
     }
 
     get(x, y) { return this.grid.get(`${x},${y}`) }
@@ -204,10 +206,11 @@ class EssotereEngine {
 
     eventInit() {
         const canvas = this.ctx.canvas;
+        const ac = this.abort_controller;
 
-        window.addEventListener("resize", () => { this._resize() });
+        window.addEventListener("resize", () => { this._resize() }, { signal: ac.signal });
     
-        canvas.addEventListener("contextmenu", e => { e.preventDefault() });
+        canvas.addEventListener("contextmenu", e => { e.preventDefault() }, { signal: ac.signal });
     
         canvas.addEventListener("mousedown", e => {
             e.preventDefault();
@@ -217,23 +220,24 @@ class EssotereEngine {
 
                 this.onClick();
             }
-        });
+        }, { signal: ac.signal });
     
         window.addEventListener("mouseup", e => {
             if (e.button == 0) this.mousePressed = false;
-        });
+        }, { signal: ac.signal });
 
+        /*
         window.addEventListener("keydown", e => {
             switch(e.key) {
                 default: {
                     console.log(e.key)
                 }
             }
-        });
+        });*/
     
         window.addEventListener("mousemove", e => {
             this.mousePos.xySetIp(e.clientX, e.clientY);
-        });
+        }, { signal: ac.signal });
     }
     async loadFont() {
         const jersey20 = new FontFace('Jersey20', `url("/res/Jersey20-Regular.ttf")`);
@@ -255,11 +259,11 @@ class EssotereEngine {
 
         await l.loadImage("avatar", "../../res/mini/esotericbattler/test_avatar.png");
 
-        await this.loadFont();
-
         this.renderer = new Renderer(this.ctx, this);
         this._resize();
     }
+
+    exit() {}
 
     onClick() {
         const grid = this.mouseToWorld();
@@ -286,9 +290,10 @@ class EssotereEngine {
         return vec.two(gx, gy)
     }
 
-    update(delta) {  }
+    update(delta) {}
 
     tick(elapsed) {
+        if(this.kill) return;
         if (this._previousElapsed === null) {
             this._previousElapsed = elapsed;
             this.renderer.render();
@@ -310,10 +315,7 @@ class EssotereEngine {
     }
 
     _resize() {
-        this.ctx.canvas.width = window.innerWidth;
-        this.ctx.canvas.height = window.innerHeight;
-
-        this.renderer.refreshAntialiasing();
+       //this.renderer.refreshAntialiasing();
     }
 }
 
@@ -321,4 +323,3 @@ const c = document.getElementById("canvas");
 c.width = window.innerWidth;
 c.height = window.innerHeight;
 const e = new EssotereEngine(c.getContext("2d"));
-await e.init();

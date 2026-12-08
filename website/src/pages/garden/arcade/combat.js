@@ -1344,8 +1344,9 @@ export class CombatManager {
             const dist = Math.sqrt(dx * dx + dy * dy);
     
             if (dist < ((this.combatVariables.mousePressed ?? false) ? 400 : 200)) {
-                p.vx += (dx / dist) * 500 * delta;
-                p.vy += (dy / dist) * 500 * delta;
+                const s = ((this.combatVariables.mousePressed ?? false) ? 800 : 500);
+                p.vx += (dx / dist) * s * delta;
+                p.vy += (dy / dist) * s * delta;
             }
     
             // pickup range
@@ -1356,8 +1357,7 @@ export class CombatManager {
         }
     
         // cleanup
-        this.combatVariables.pellets =
-            this.combatVariables.pellets.filter(p => !p.collected);
+        this.combatVariables.pellets = this.combatVariables.pellets.filter(p => !p.collected);
     }
 
     drawPellets() {

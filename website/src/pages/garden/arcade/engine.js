@@ -444,6 +444,7 @@ export class ArcadeEngine {
             }, { signal: ac.signal });
     
             window.addEventListener("mousedown", (e) => {
+                if(!this.garden.active()) return;
                 if(this.other_state == "menu") {
                     this.renderer.active_menu.onclick(this);
                     return;
@@ -519,6 +520,7 @@ export class ArcadeEngine {
             }, { signal: ac.signal });
     
             window.addEventListener("mouseup", (e) => {
+                if(!this.garden.active()) return;
                 if(this.other_state == "menu") {
                     this.renderer.active_menu.getAllUIElements().forEach(e => { e.dragging = false; e.data.dragPoint = null; });
                     return;
@@ -633,6 +635,7 @@ export class ArcadeEngine {
             this.has_setup_handlers = true;
         };
         this.keyboard.setFunctionOnKeyPress("Escape", () => {
+            if(!this.garden.active()) return;
             if(this.keyboard.waiting) return;
             if(this.other_state == "menu") {
                 if(!this.renderer.active_menu.settings.block_esc) this.renderer.closeMenu();

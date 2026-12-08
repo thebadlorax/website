@@ -1340,13 +1340,13 @@ export class MenuRegistry {
         };
         mm.visible = false;
         mm.createUIElement(0.45, 0.05, 0.1, 0.1, "text", {"text": ArcadeEngine.NAME, "fontSize":"80"});
-        let spb = mm.createUIElement(0.225, 0.3, 0.25, 0.1, "textbutton", {"text":"singleplayer","bg_color": "rgba(0, 255, 0, 1)","fontSize":"20"})
+        let spb = mm.createUIElement(0.075, 0.45, 0.25, 0.1, "textbutton", {"text":"singleplayer","bg_color": "rgba(0, 255, 0, 1)","fontSize":"20"})
         spb.onclick = async () => {
             document.title = ArcadeEngine.NAME;
             em.renderer.closeMenu();
         }
-        let mpb = mm.createUIElement(0.525, 0.3, 0.25, 0.1, "textbutton", {"text":"multiplayer (wip)","fg_color":"rgba(128, 128, 128, 0.8)","fontSize":"20"})
-        let bb = mm.createUIElement(0.375, 0.45, 0.25, 0.1, "textbutton", {"text":"exit","bg_color": "rgba(180, 0, 0, 0.65)","fontSize":"20"})
+        let mpb = mm.createUIElement(0.375, 0.45, 0.25, 0.1, "textbutton", {"text":"multiplayer (wip)","fg_color":"rgba(128, 128, 128, 0.8)","fontSize":"20"})
+        let bb = mm.createUIElement(0.675, 0.45, 0.25, 0.1, "textbutton", {"text":"exit","bg_color": "rgba(180, 0, 0, 0.65)","fontSize":"20"})
         bb.onclick = async (eng) => {
             eng.exit(true)
         }

@@ -47,6 +47,17 @@ export class Loader {
     }
 };
 
+export const shuffle = (arr) => {
+    const res = [...arr]; 
+    
+    for (let x = res.length - 1; x > 0; x--) {
+        const i = Math.floor(Math.random() * (x + 1));
+        [res[x], res[i]] = [res[i], res[x]];
+    }
+    
+    return res;
+  }
+
 export const generateRandomString = (length) => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let result = '';
