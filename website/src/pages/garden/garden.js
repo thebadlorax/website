@@ -48,6 +48,7 @@ import { Vector, Maths, Rect2D, PhysicsContext2D, PhysicsSquare2D, getSquareAsVe
 import { getApiLink, clamp, formatSeconds, formatNumber, checkIfDisabled } from "../common.js";
 import { ArcadeEngine } from "./arcade/engine.js";
 import { EssotereEngine } from "./essoterre/engine.js";
+import { Keyboard } from "./utils/keyboard.js";
 
 if(window.localStorage.getItem("user") == null) {
     alert("make an account");
@@ -56,89 +57,6 @@ if(window.localStorage.getItem("user") == null) {
 
 const disabledCheck = async () => { if(await checkIfDisabled("garden")) window.location.href = "/" }
 await disabledCheck()
-
-class Keyboard {
-    _keys = {};
-    _key_functions = {};
-    constructor() {
-        window.addEventListener('keydown', this._onKeyDown.bind(this));
-        window.addEventListener('keyup', this._onKeyUp.bind(this));
-
-        window.addEventListener("blur", () => {
-            for (const key in this._keys) {
-                this._keys[key] = false;
-            }
-        });
-
-        document.addEventListener("visibilitychange", () => {
-            if(document.hidden) {
-                for (const key in this._keys) {
-                    this._keys[key] = false;
-                }
-            }
-        });
-
-        this.waiting = false;
-    };
-
-    listenForEvents(keys) {
-        keys.forEach(function (key) {
-            this._keys[key] = false;
-        }.bind(this));
-    };
-
-    setFunctionOnKeyPress(key, fn) {
-        this._key_functions[key] = fn;
-    }
-
-    _onKeyDown(event) {
-        var keyCode = event.code;
-        if(keyCode in this._keys) {
-            event.preventDefault();
-            this._keys[keyCode] = true;
-            if(this._key_functions[keyCode] != undefined) this._key_functions[keyCode]();
-        }
-    };
-
-    _onKeyUp(event) {
-        var keyCode = event.code;
-        if(keyCode in this._keys) {
-            event.preventDefault();
-            this._keys[keyCode] = false;
-        }
-
-        if(keyCode === "MetaLeft" || keyCode === "MetaRight") {
-            for (const key in this._keys) {
-                if(key !== "MetaLeft" && key !== "MetaRight") {
-                    this._keys[key] = false;
-                }
-            }
-        }
-    };
-
-    isDown(keyCode) {
-        if(!(keyCode in this._keys)) {
-            throw new Error('Keycode ' + keyCode + ' is not being listened to');
-        }
-        return this._keys[keyCode];
-    }
-
-    waitForKeyPress() {
-        const toggle = () => {
-            this.waiting = false;
-        }
-        this.waiting = true;
-        return new Promise(resolve => {
-            function handler(event) {
-                window.removeEventListener("keydown", handler);
-                toggle();
-                resolve(event);
-            }
-    
-            window.addEventListener("keydown", handler);
-        });
-    }
-}
 
 class DataWriter {
     static EMPTY = () => { return new Uint8Array(new ArrayBuffer(0)); }
@@ -900,7 +818,7 @@ class Save {
         return save;
     }
 
-    refreshLocalSaving() { this.settings[11] = Save.DOES_CLOUD_SAVES() }
+    refreshLocalSaving() { this.settings[Save.settings_index.DO_CLOUD_SAVES] = Save.DOES_CLOUD_SAVES() }
 
     async refreshValuesInEngine(eng) {
         if(this.dirt == null) eng.dirt.simulation.resetArrays();
@@ -1524,12 +1442,18 @@ const sceneData = {
     "arcade-playing": {
         "renderFn": (eng) => { eng.ctx.drawImage(eng.arcade_game.canvas, 0, 0, window.innerWidth, window.innerHeight) },
         "clickboxes": [],
-        "fullscreen": true
+        "fullscreen": true,
+        "outside_garden": true,
+        "version_color": "45, 45, 45",
+        "version_opacity": 3
     },
     "essoterre": {
-        "renderFn": (eng) => { eng.ctx.drawImage(eng.arcade_game.canvas, 0, 0, window.innerWidth, window.innerHeight) },
+        "renderFn": (eng) => { eng.ctx.drawImage(eng.essoterre.canvas, 0, 0, window.innerWidth, window.innerHeight) },
         "clickboxes": [],
-        "fullscreen": true
+        "fullscreen": true,
+        "outside_garden": true,
+        "version_color": "255, 255, 255",
+        "version_opacity": 2
     }
 }
 
@@ -1729,14 +1653,16 @@ class Engine {
         })
 
         this.keyboard.setFunctionOnKeyPress("KeyA", async () => {
+            if(sceneData[this.data.scene].outside_garden) return;
             if(["arcade", "arcade-playing"].includes(this.data.scene)) return;
             this.swapScenes("arcade", () => {})
         });
         this.keyboard.setFunctionOnKeyPress("KeyE", async () => {
+            if(sceneData[this.data.scene].outside_garden) return;
             await this.launchEssoterre();
         })
         this.keyboard.setFunctionOnKeyPress("KeyS", async () => {
-            if(this.arcade_game.active) return;
+            if(sceneData[this.data.scene].outside_garden) return;
             try {
                 if(performance.now()-this.data.lastSavePerf < Engine.SAVE_COOLDOWN) {
                     this.spawnNotification("wait a little bit", `you're on cooldown pal`, 1*1000, { "color": "rgba(155, 40, 40, 1)"});
@@ -1758,21 +1684,21 @@ class Engine {
             }
         })
         this.keyboard.setFunctionOnKeyPress("KeyC", async () => {
-            if(this.arcade_game.active) return;
+            if(sceneData[this.data.scene].outside_garden) return;
             this.dirt.simulation.resetArrays();
             this.dirt.timeout_timer = 5;
         });
         this.keyboard.setFunctionOnKeyPress("KeyP", async () => {
-            if(this.arcade_game.active) return;
+            if(sceneData[this.data.scene].outside_garden) return;
             this.data.timePaused = !this.data.timePaused;
         })
         this.keyboard.setFunctionOnKeyPress("KeyD", async () => {
-            if(this.arcade_game.active) return;
+            if(sceneData[this.data.scene].outside_garden) return;
             this.data.showClickboxes = !this.data.showClickboxes;
         })
 
         this.keyboard.setFunctionOnKeyPress("KeyU", async () => {
-            if(this.arcade_game.active) return;
+            if(sceneData[this.data.scene].outside_garden) return;
             this.update(prompt("seconds"));
         });
 
@@ -1783,6 +1709,7 @@ class Engine {
         });
 
         this.ctx.canvas.addEventListener("mousedown", async e => {
+            if(sceneData[this.data.scene].outside_garden) return;
             if(e.button === 0) await this.onClick();
 
             if(!this.data.promptObject.active && this.data.heldClickbox == null) {
@@ -1793,6 +1720,7 @@ class Engine {
         });
         
         this.ctx.canvas.addEventListener("mouseup", () => {
+            if(sceneData[this.data.scene].outside_garden) return;
             this.onRelease();
 
             if(this.data.promptObject.active) return;
@@ -2415,9 +2343,6 @@ class Engine {
         essoterre_canvas.width = window.innerWidth;
         essoterre_canvas.height = window.innerHeight;
         const essoterre_ctx = essoterre_canvas.getContext("2d");
-        essoterre_ctx.webkitImageSmoothingEnabled = false;
-        essoterre_ctx.mozImageSmoothingEnabled = false;
-        essoterre_ctx.imageSmoothingEnabled = false;
         this.essoterre = {
             "canvas": essoterre_canvas,
             "ctx": essoterre_ctx,
@@ -2427,7 +2352,7 @@ class Engine {
             return new Promise(async (resolve, reject) => {
                 const eng = this.essoterre.engine;
 
-                eng.abort_controller.abort()
+                eng.abort_controller.abort();
                 eng.kill = true;
     
                 this.swapScenes("arcade", async () => {
@@ -2436,7 +2361,7 @@ class Engine {
                 })
             })
         }
-        await this.essoterre.engine.init();
+        await this.essoterre.engine.init(this.save.settings[Save.settings_index.ANTIALIASING]);
 
         this.essoterre.engine._resize();
         this.swapScenes("essoterre", () => {  })
@@ -2579,7 +2504,7 @@ class Engine {
         seed.extraData.renderFn = (ctx, bounds) => {
             const bb = seed.getBounds(bounds);
 
-            if(this.save.settings[9] && seed.extraData.glowStrength > 0) {
+            if(this.save.settings[Save.settings_index.GLOW_EFFECTS] && seed.extraData.glowStrength > 0) {
                 ctx.save()
                 ctx.shadowColor = `rgba(${seed.extraData.glowColor ?? "255, 255, 255"}, ${seed.extraData.glowStrength})`;
                 ctx.shadowBlur = 20;
@@ -2610,7 +2535,7 @@ class Engine {
             save.extraData.renderFn = (ctx, bounds) => {
                 const bb = save.getBounds(bounds);
 
-                if(this.save.settings[9]) {
+                if(this.save.settings[Save.settings_index.GLOW_EFFECTS]) {
                     const selected = this.data.save_information.selected_slot == slot;
                     const exists = this.data.save_information.saves[slot].exists || selected;
     
@@ -2720,7 +2645,7 @@ class Engine {
         this.changeGardenBg(`garden-art-0${this.data.scenetime-1}`)
     }
 
-    refreshAntiAliasing() { this.setAntialiasing(this.save.settings[10]) }
+    refreshAntiAliasing() { this.setAntialiasing(this.save.settings[Save.settings_index.ANTIALIASING]) }
     setAntialiasing(flag=true) {
         const ctxs = [this.ctx, this.dirt.simulation.ctx, this.physics.ctx, this.arcade_game.ctx]
         ctxs.forEach(ctx => {
@@ -3112,9 +3037,9 @@ class Engine {
 
         const version_size = (parseInt(ctx.canvas.width) + parseInt(ctx.canvas.height)) * Engine.VERSION_OVERLAY_SIZE;
         ctx.font = `${version_size}px Jersey20`;
-        ctx.fillStyle = `rgba(${!sceneData[this.data.scene].fullscreen ? "255, 255, 255" : "45, 45, 45"}, ${sceneData[this.data.scene].fullscreen ? Engine.VERSION_OVERLAY_OPACITY * 3 : Engine.VERSION_OVERLAY_OPACITY})`;
+        ctx.fillStyle = `rgba(${sceneData[this.data.scene].version_color != null ? sceneData[this.data.scene].version_color : "255, 255, 255"}, ${sceneData[this.data.scene].version_opacity != null ? Engine.VERSION_OVERLAY_OPACITY * sceneData[this.data.scene].version_opacity : Engine.VERSION_OVERLAY_OPACITY * 1})`;
         ctx.fillText(Engine.VERSION_TEXT, 10, ctx.canvas.height-10);
-        if(this.data.save_information != null) ctx.fillText(`save ${this.save.settings[11] ? "C" : "L"}${this.data.save_information.selected_slot+1}`, 10, ctx.canvas.height-(version_size*2))
+        if(this.data.save_information != null) ctx.fillText(`save ${this.save.settings[Save.settings_index.DO_CLOUD_SAVES] ? "C" : "L"}${this.data.save_information.selected_slot+1}`, 10, ctx.canvas.height-(version_size*2))
         
         /*ctx.font = `${version_size*1.25}px Jersey20`;
         if(this.arcade_game.active) ctx.fillText(`in the arcade`, 10, ctx.canvas.height-(version_size*4))*/

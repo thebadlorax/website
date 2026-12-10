@@ -6,6 +6,7 @@
 
 import { vec } from "../math/vector.js";
 import { Loader } from "../../mini/mini-common.js";
+import { Keyboard } from "../utils/keyboard.js";
 
 const imgWhiteToHex = (ctx, width, height, hexColor, tolerance = 30) => {
     const cleanHex = hexColor.replace('#', '');
@@ -34,7 +35,7 @@ const imgWhiteToHex = (ctx, width, height, hexColor, tolerance = 30) => {
   
 class Renderer {
     static TEXT_SIZE = 30;
-    static CELL_SIZE = 70;
+    static CELL_SIZE = 150;
 
     static DEFAULT_WIDTH  = 5;
     static DEFAULT_HEIGHT = 5;
@@ -92,12 +93,12 @@ class Renderer {
         ctx.fillText(text, text_pos.x+7, text_pos.y+Renderer.TEXT_SIZE);
     }
 
-    refreshAntialiasing() {
+    refreshAntialiasing(antialiasing) {
         const ctxs = [this.ctx];
         ctxs.forEach(ctx => {
-            ctx.webkitImageSmoothingEnabled = false;
-            ctx.mozImageSmoothingEnabled = false;
-            ctx.imageSmoothingEnabled = false;
+            ctx.webkitImageSmoothingEnabled = antialiasing;
+            ctx.mozImageSmoothingEnabled = antialiasing;
+            ctx.imageSmoothingEnabled = antialiasing;
         })
     }
 
@@ -199,20 +200,18 @@ export class EssotereEngine {
         this.mousePos = vec.two(0, 0);
 
         this.abort_controller = new AbortController();
+        this.keyboard = new Keyboard(this.abort_controller);
     }
 
     get(x, y) { return this.grid.get(`${x},${y}`) }
     set(x, y, value) { this.grid.set(`${x},${y}`, value) }
 
     eventInit() {
-        const canvas = this.ctx.canvas;
         const ac = this.abort_controller;
 
         window.addEventListener("resize", () => { this._resize() }, { signal: ac.signal });
     
-        canvas.addEventListener("contextmenu", e => { e.preventDefault() }, { signal: ac.signal });
-    
-        canvas.addEventListener("mousedown", e => {
+        window.addEventListener("mousedown", e => {
             e.preventDefault();
             if (e.button == 0) {
                 this.mousePressed = true;
@@ -225,19 +224,15 @@ export class EssotereEngine {
         window.addEventListener("mouseup", e => {
             if (e.button == 0) this.mousePressed = false;
         }, { signal: ac.signal });
-
-        /*
-        window.addEventListener("keydown", e => {
-            switch(e.key) {
-                default: {
-                    console.log(e.key)
-                }
-            }
-        });*/
     
         window.addEventListener("mousemove", e => {
             this.mousePos.xySetIp(e.clientX, e.clientY);
         }, { signal: ac.signal });
+
+        this.keyboard.listenForEvents(["KeyA"])
+        this.keyboard.setFunctionOnKeyPress("KeyA", () => {
+            console.log("son")
+        })
     }
     async loadFont() {
         const jersey20 = new FontFace('Jersey20', `url("/res/Jersey20-Regular.ttf")`);
@@ -247,7 +242,8 @@ export class EssotereEngine {
             console.log('loaded jersey 20 into browser fonts');
         } catch (error) { console.error(`jersey 20 load failed: \n${error}`) }
     }
-    async init() {
+    async init(antialiasing) {
+        this.antialiasing = antialiasing;
         await this.load();
 
         this.eventInit();
@@ -267,6 +263,8 @@ export class EssotereEngine {
 
     onClick() {
         const grid = this.mouseToWorld();
+
+        console.log(grid.toString())
 
         if(grid.x <= this.renderer.grid_width && grid.x >= 0 && grid.y <= this.renderer.grid_height && grid.y >= 0) {
             this.set(grid.x, grid.y, 1)
@@ -315,7 +313,8 @@ export class EssotereEngine {
     }
 
     _resize() {
-       //this.renderer.refreshAntialiasing();
+        this.renderer.refreshAntialiasing(this.antialiasing)
+        this.renderer.render();
     }
 }
 

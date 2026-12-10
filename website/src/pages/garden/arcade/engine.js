@@ -5,7 +5,7 @@
  * copyright 2026
  */
 
-import { Keyboard } from "./controller.js";
+import { Keyboard } from "../utils/keyboard.js";
 import { Loader, Camera, Window, Renderer, AnimationManager } from "./renderer.js";
 import { Map } from "./map.js";
 import { downloadBlob, pickFile } from "./browser.js";
