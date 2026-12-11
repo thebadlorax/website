@@ -2304,7 +2304,7 @@ class Engine {
                 eng.kill = true;
     
                 this.swapScenes("arcade", async () => {
-                    if(has_progress) {
+                    if(has_progress && save) {
                         await this.uploadSaveData();
                         if(!silence) this.spawnNotification("arcade progress saved", `don't worry!`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
                     }
@@ -2329,7 +2329,9 @@ class Engine {
             "wipeData": async () => {
                 await e(true, false);
                 this.save.arcade = null;
+                await this.arcadeInit();
                 this.spawnNotification("arcade progress wiped", `:(`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+                console.log(this.save.arcade)
             },
             "spawnNotification": this.spawnNotification,
             "active": () => { return this.arcade_game.active }
