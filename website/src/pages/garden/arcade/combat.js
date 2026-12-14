@@ -423,6 +423,8 @@ export class CombatScenario {
 }
 
 export class CombatManager {
+    static REWARD_TIMEOUT = 500;
+
     constructor(cm, engine) {
         this.engine = engine;
         this.cardManager = cm;
@@ -564,7 +566,8 @@ export class CombatManager {
             "reward_cards": [],
             "pellets": [],
             "victory_status": 0,
-            "timer_timescale": 1
+            "timer_timescale": 1,
+            "victory_time": null
         }
         this.card_rendering = {
             "dragged_card": null,
@@ -1328,6 +1331,7 @@ export class CombatManager {
         const px = this.engine.keyboard.mouseX - cb.x;
         const py = this.engine.keyboard.mouseY - cb.y;
     
+        const can_collect = (performance.now() - this.combatVariables.victory_time) > CombatManager.REWARD_TIMEOUT;
         for (const p of this.combatVariables.pellets) {
             if (p.collected) continue;
     
@@ -1350,7 +1354,7 @@ export class CombatManager {
             }
     
             // pickup range
-            if (dist < 20) {
+            if (dist < 20 && can_collect) {
                 p.collected = true;
                 this.player.money += p.value;
             }
@@ -1381,6 +1385,7 @@ export class CombatManager {
 
     onWin() {
         this.combatVariables.has_won = true;
+        this.combatVariables.victory_time = performance.now();
         this.setBackgroundText("victory");
         this.combatVariables.bg_text_target_opacity = this.engine.save.settings[ArcadeSave.SETTINGS_INDEX.BACKGROUND_TEXT_OPACITY_OUT_OF_COMBAT] || this.combatSettings.bg_text_opacity_prepare+0.1;
 
@@ -1888,20 +1893,23 @@ export class CombatManager {
             const card_size = Card.getSize();
             let mouseX = this.engine.keyboard.mouseX;
             let mouseY = this.engine.keyboard.mouseY;
-            this.combatVariables.reward_cards.forEach(card => {
-                const hovered = this.isHoveringRewardCard(
-                    card,
-                    mouseX,
-                    mouseY,
-                    cb,
-                    card_size
-                );
-
-                if (hovered && card.state === "active") {
-                    card.state = "fade";
-                }
-
-            });
+            const can_collect = (performance.now() - this.combatVariables.victory_time) > CombatManager.REWARD_TIMEOUT;
+            if(can_collect) {
+                this.combatVariables.reward_cards.forEach(card => {
+                    const hovered = this.isHoveringRewardCard(
+                        card,
+                        mouseX,
+                        mouseY,
+                        cb,
+                        card_size
+                    );
+    
+                    if (hovered && card.state === "active") {
+                        card.state = "fade";
+                    }
+    
+                });
+            }
             this.updateRewards(delta);
 
             if(this.combatVariables.reward_cards.length == 0 && this.combatVariables.pellets.length == 0) {

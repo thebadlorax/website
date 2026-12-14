@@ -1446,7 +1446,7 @@ export class Inventory {
         const cards = this.getAllCardIds();
         this.getUniqueCardIds().forEach(id => c.push({
             "id": id,
-            "count": cards.map(c => c == id).length
+            "count": cards.filter(c => c == id).length
         }));
         return c;
     }
@@ -1456,11 +1456,26 @@ export class Inventory {
     getItems() { return this.items }
 
     serialize() {
-        return this.items;
+        return {
+            "cards": this.getCardCounts(),
+            "other": this.items.filter(i => !["card"].includes(i.type))
+        }
     }
     static fromSerialized(engine, data) {
         const inv = new Inventory(engine);
-        inv.items = data;
+
+        const cards = data.cards;
+        cards.forEach(c => {
+            for(let x = 0; x < c.count; x++) {
+                inv.giveItems([{
+                    "type": "card",
+                    "data": {
+                        "id": c.id
+                    }
+                }])
+            }
+        });
+        inv.giveItems(data.other);
         return inv;
     }
 }
@@ -1623,6 +1638,7 @@ export class ArcadeSave {
             "flags": this._serializeFlags(),
             "version": this.version,
         });
+        console.log(d);
         return d;
     };
     static fromSerialized(engine, data) {

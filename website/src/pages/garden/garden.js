@@ -808,6 +808,7 @@ class Save {
     static async fromSerialized(data) {
         const json = JSON.parse(await gzipDecompressString(data));
         const save = new Save();
+
         if(json.dirt != null) save.dirt = Uint8Array.fromBase64(json.dirt);
         save.settings = json.settings;
         save.refreshLocalSaving();
@@ -2327,11 +2328,20 @@ class Engine {
                 //console.log(this.save.arcade)
             },
             "wipeData": async () => {
-                await e(true, false);
-                this.save.arcade = null;
-                await this.arcadeInit();
-                this.spawnNotification("arcade progress wiped", `:(`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
-                console.log(this.save.arcade)
+                return new Promise(async (resolve, reject) => {
+                    const eng = this.arcade_game.engine;
+    
+                    eng.abort_controller.abort()
+                    eng.kill = true;
+        
+                    this.swapScenes("arcade", async () => {
+                        this.save.arcade = null;
+                        this.arcadeInit();
+                        await this.uploadSaveData();
+                        this.spawnNotification("arcade progress wiped", `:(`, 3*1000, { "color": "rgba(255, 255, 255, 1)"});
+                        resolve();
+                    })
+                })
             },
             "spawnNotification": this.spawnNotification,
             "active": () => { return this.arcade_game.active }
@@ -3116,7 +3126,7 @@ class Engine {
             if(Maths.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
                 c.onclick(this);
                 if(c.movable) {
-                    if(c.cursor == "grab") c.withCursorStyle("grabbing");
+                    //if(c.cursor == "grab") c.withCursorStyle("grabbing");
                     this.data.heldClickbox = c;
                     this.data.heldClickboxOffset = this.mouse.pos.xySub(bb.x, bb.y)
                 }
@@ -3348,6 +3358,10 @@ class Engine {
                 this.mouse.pos.x > bounds.x && this.mouse.pos.y > bounds.y &&
                 this.mouse.pos.x < bounds.x+bounds.w && this.mouse.pos.y < bounds.y+bounds.h
             ) document.body.style.cursor = "none"
+        }
+
+        if(this.data.heldClickbox != null) {
+            document.body.style.cursor = "grabbing";
         }
 
         this.globalClickboxes.filter(c => c.active && c.important).forEach(c => {
