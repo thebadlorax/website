@@ -4,7 +4,7 @@
  * copyright 2026
 */
 
-import { vec } from "./vec.js"
+import { vec } from "./vector.js"
 import { Collision } from "./shapes.js";
 
 export const getSquareAsVertices = (pos, size, angle) => {

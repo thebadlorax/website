@@ -26,11 +26,8 @@ const webring_button = document.getElementById("webring-cp");
 webring_button.addEventListener("click", async () => {
     if(webring_button.textContent == "copied") return;
     try { 
-        await navigator.clipboard.writeText(`<a href="https://thebadlorax.dev/"><img src="https://thebadlorax.dev/res/webring.png"></a>`);
-        webring_button.textContent = "copied!";
-        setTimeout(() => {
-            webring_button.textContent = "copy html";
-        }, 1000)
+        await navigator.clipboard.writeText(`<a href="${window.location.href}"><img src="${window.location.href}res/webring.png"></a>`);
+        webring_button.textContent = "copied!"; setTimeout(() => { webring_button.textContent = "copy html" }, 1000)
     } 
     catch (err) { console.error(`clipboard error: ${err}`) }
 })
@@ -580,6 +577,7 @@ async function update_stats(do_fetch) {
         uptime_text.textContent = ``;
     }
     visitor_text.textContent = `Unique Visitors: ${formatNumber(data["visitor-count"])}`;
+    visitor_text.title = `${data["visitor-count"]}`;
     getRepoStars("thebadlorax", "website").then(star_count => {
         document.getElementById("star_count").textContent = `Github Stars: ${star_count}`;
     })

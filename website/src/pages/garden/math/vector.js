@@ -16,6 +16,7 @@ export class vec {
     }
     constructor() { throw new Error("what the fuck are you doing") }
 }
+export const Vector = vec; // alias
 
 export class vec2 {
     constructor(x=null, y=null) { this.x = x; this.y = y; }
@@ -72,6 +73,8 @@ export class vec2 {
 
     toString()     { return `Vector2(${this.x}, ${this.y})` }
 }
+export const Vector2 = vec2;
+
 export class vec3 {
     constructor(x=null, y=null, z=null) { this.x = x; this.y = y; this.z = z; }
 
@@ -127,6 +130,8 @@ export class vec3 {
 
     toString()         { return `Vector3(${this.x}, ${this.y}, ${this.z})` }
 }
+export const Vector3 = vec3;
+
 export class vec4 {
     constructor(x=null, y=null, z=null, w=null) { this.x = x; this.y = y; this.z = z; this.w = w; }
 
@@ -182,3 +187,4 @@ export class vec4 {
 
     toString()             { return `Vector4(${this.x}, ${this.y}, ${this.z}, ${this.w})` }
 }
+export const Vector4 = vec4;

@@ -1327,7 +1327,7 @@ export class NPC extends _Object {
             return;
         }
 
-        function fillTextWrap(ctx, text, boxX, boxY, boxWidth, boxHeight, maxFontSize, fontFace) {
+        const fillTextWrap = (ctx, text, boxX, boxY, boxWidth, boxHeight, maxFontSize, fontFace) => {
             let fontSize = maxFontSize;
             let lines = [];
             let lineHeight;

@@ -190,8 +190,7 @@ class GridRenderer {
         }
     }
 
-    drawText(text, x, y, align="left") {
-        const ctx = this.ctx;
+    drawText(ctx, text, x, y, align="left") {
 
         ctx.font = `${GridRenderer.TEXT_SIZE}px jersey20`;
         ctx.textAlign = align;
@@ -213,6 +212,7 @@ class GridRenderer {
     render() {
         const ctx = this.ctx;
         const eng = this.eng;
+        const uctx = eng.ui_ctx;
 
         const width = ctx.canvas.width;
         const height = ctx.canvas.height;
@@ -220,6 +220,8 @@ class GridRenderer {
         const cell = eng.CELLSIZE * eng.zoom;
 
         ctx.clearRect(0, 0, width, height);
+        uctx.clearRect(0, 0, width, height)
+
         ctx.fillStyle = "#000";
         ctx.fillRect(0, 0, width, height);
 
@@ -228,6 +230,7 @@ class GridRenderer {
 
         const endX = Math.ceil(eng.cameraPos.x + width / cell);
         const endY = Math.ceil(eng.cameraPos.y + height / cell);
+
 
         ctx.fillStyle = "#fff";
 
@@ -260,20 +263,26 @@ class GridRenderer {
         }
 
         const mouseGridPos = eng.mouseToWorld();
-        this.drawText(`cam: (${eng.cameraPos.x.toFixed(0)}, ${eng.cameraPos.y.toFixed(0)})`, 0, 0)
-        this.drawText(`mouse: (${mouseGridPos.x}, ${mouseGridPos.y})`, 0, this.pixelsToScaled(0, GridRenderer.TEXT_SIZE+10).y)
-        this.drawText(`step interval: ${eng.stepInterval > 0 ? formatSeconds(eng.stepInterval) : "uncapped"}`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*2).y)
-        if(eng.paused) this.drawText(`PAUSED`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*3.5).y)
+        this.drawText(uctx, `cam: (${eng.cameraPos.x.toFixed(0)}, ${eng.cameraPos.y.toFixed(0)})`, 0, 0)
+        this.drawText(uctx, `mouse: (${mouseGridPos.x}, ${mouseGridPos.y})`, 0, this.pixelsToScaled(0, GridRenderer.TEXT_SIZE+10).y)
+        this.drawText(uctx, `step interval: ${eng.stepInterval > 0 ? formatSeconds(eng.stepInterval) : "uncapped"}`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*2).y)
+        if(eng.paused) this.drawText(uctx, `PAUSED`, 0, this.pixelsToScaled(0, (GridRenderer.TEXT_SIZE+10)*3.5).y)
 
-        this.drawText(`${eng.currentRulestring[0]}`, 0.5-this.pixelsToScaled(GridRenderer.TEXT_SIZE/2, 0).x, 0, "center")
-        this.drawText(`${eng.currentRulestring[3] ?? "Custom"}`, 0.5-this.pixelsToScaled(GridRenderer.TEXT_SIZE/2, 0).x, this.pixelsToScaled(0, GridRenderer.TEXT_SIZE+10).y, "center")
+        this.drawText(uctx, `${eng.currentRulestring[0]}`, 0.5-this.pixelsToScaled(GridRenderer.TEXT_SIZE/2, 0).x, 0, "center")
+        this.drawText(uctx, `${eng.currentRulestring[3] ?? "Custom"}`, 0.5-this.pixelsToScaled(GridRenderer.TEXT_SIZE/2, 0).x, this.pixelsToScaled(0, GridRenderer.TEXT_SIZE+10).y, "center")
         
+        if(eng.show_ui) {
+            ctx.drawImage(eng.ui_canvas, 0, 0)
+        }
     }
 }
 
 class Automaton {
     constructor(ctx) {
         this.ctx = ctx;
+        this.ui_canvas = document.createElement("canvas");
+        this.ui_ctx = this.ui_canvas.getContext("2d");
+        this.show_ui = true;
         this.renderer = new GridRenderer(ctx, this);
 
         this._previousElapsed = null;
@@ -313,6 +322,8 @@ class Automaton {
         Object.entries(RULESTRINGS).forEach((rs) => {
             if(rs[1] == rulestring) this.currentRulestring[3] = rs[0];
         })
+
+        if(this.currentRulestring[3] == null) this.currentRulestring[3] = rulestring
     }
 
     get(x, y) {
@@ -386,6 +397,34 @@ class Automaton {
 
                     if(p == null) alert("invalid rulestring")
                     else this.setRulestring(rs);
+                    break;
+                }
+                case "z": {
+                    this.maxZoom = 1000;
+                    this.minZoom = 0;
+                    break;
+                }
+                case "p": {
+                    const old = this.show_ui;
+                    this.show_ui = false;
+                    this.renderer.render();
+                    this.ctx.canvas.toBlob((blob) => {
+                        const url = URL.createObjectURL(blob);
+                        
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = `${this.currentRulestring[3]} snapshot.png`;
+                        link.click();
+                        
+                        URL.revokeObjectURL(url);
+                      }, 'image/png');
+                      this.show_ui = old;
+                      this._resize();
+                      this.renderer.render();
+                      break;
+                }
+                case "h": {
+                    this.show_ui = !this.show_ui;
                     break;
                 }
                 default: {
@@ -558,6 +597,9 @@ class Automaton {
     _resize() {
         this.ctx.canvas.width = window.innerWidth;
         this.ctx.canvas.height = window.innerHeight;
+
+        this.ui_canvas.width = window.innerWidth;
+        this.ui_canvas.height = window.innerHeight;
     }
 }
 

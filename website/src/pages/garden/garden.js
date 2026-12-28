@@ -44,7 +44,9 @@ import {
     asyncIDBwaitForTransactionCompletion, gzipCompressUInt8, gzipDecompressUInt8,
     generateRandomString, shuffle
 } from "../mini/mini-common.js";
-import { Vector, Maths, Rect2D, PhysicsContext2D, PhysicsSquare2D, getSquareAsVertices, getRandomPointInRect } from "../mini/maths.js";
+import { Vector } from "./math/vector.js";
+import { Collision, Rect2D, getRandomPointInRect } from "./math/shapes.js";
+import { PhysicsContext2D, PhysicsSquare2D, getSquareAsVertices } from "./math/physics.js";
 import { getApiLink, clamp, formatSeconds, formatNumber, checkIfDisabled } from "../common.js";
 import { ArcadeEngine } from "./arcade/engine.js";
 import { EssotereEngine } from "./essoterre/engine.js";
@@ -1249,8 +1251,9 @@ const sceneData = {
                     },
                     {
                         "key": "talk",
-                        "images": ["garden-art-08", "garden-art-09", "garden-art-10", "garden-art-09"],
-                        "speed": 0.3
+                        "images": ["garden-art-08", "garden-art-09", "garden-art-10"],
+                        "speed": 0.25,
+                        "random": true
                     }
                 ]
             }
@@ -1553,7 +1556,7 @@ class Engine {
                 "data": null,
                 "last_dialogue": null,
                 "timer": 0,
-                speed: 25 // ms
+                "speed": 25 // ms
             },
             "promptObject": {
                 "active": false,
@@ -3081,7 +3084,7 @@ class Engine {
             this.physics.simulation.physicsObjects.forEach(o => {
                 if(has_clicked) return;
                 const pos = o.pos.xyAdd(bounds.x, bounds.y);
-                const info = Maths.SAT(pos.x, pos.y, mousePos.x, mousePos.y, getSquareAsVertices(pos, o.size, o.angle), cursor_vertices);
+                const info = Collision.SAT(pos.x, pos.y, mousePos.x, mousePos.y, getSquareAsVertices(pos, o.size, o.angle), cursor_vertices);
                 if(info) {
                     if(o.onclick == null) this.physics.simulation.physicsObjects.splice(this.physics.simulation.physicsObjects.indexOf(o), 1);
                     else o.onclick()
@@ -3099,7 +3102,7 @@ class Engine {
         if(!this.data.hands.active) {
             sceneData[this.data.scene].clickboxes.concat(this.globalClickboxes).filter(c => c.active).forEach(c => {
                 const bb = c.getBounds(bounds);
-                if(Maths.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
+                if(Collision.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
                     c.onclick(this);
                     if(c.movable) {
                         if(c.cursor == "grab") c.withCursorStyle("grabbing");
@@ -3111,7 +3114,7 @@ class Engine {
         } else if(!this.data.promptObject.active) {
             this.globalClickboxes.filter(c => c.active).forEach(c => {
                 const bb = c.getBounds(bounds);
-                if(Maths.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
+                if(Collision.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
                     c.onclick(this);
                     if(c.movable) {
                         if(c.cursor == "grab") c.withCursorStyle("grabbing");
@@ -3123,7 +3126,7 @@ class Engine {
         }
         this.globalClickboxes.filter(c => c.active && c.important).forEach(c => {
             const bb = c.getBounds(bounds);
-            if(Maths.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
+            if(Collision.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
                 c.onclick(this);
                 if(c.movable) {
                     //if(c.cursor == "grab") c.withCursorStyle("grabbing");
@@ -3135,7 +3138,7 @@ class Engine {
 
         if(this.data.promptObject.active && this.data.promptObject.canExit) {
             const mousePos = this.mouse.pos.xySub(bounds.x, bounds.y);
-            const inside = Maths.rectRect(mousePos.x-5, mousePos.y-5, this.mouse.w, this.mouse.h, this.data.promptObject.pos.x-(this.data.promptObject.size/2), this.data.promptObject.pos.y-(this.data.promptObject.size/2), this.data.promptObject.size, this.data.promptObject.size)
+            const inside = Collision.rectRect(mousePos.x-5, mousePos.y-5, this.mouse.w, this.mouse.h, this.data.promptObject.pos.x-(this.data.promptObject.size/2), this.data.promptObject.pos.y-(this.data.promptObject.size/2), this.data.promptObject.size, this.data.promptObject.size)
             if(!inside) {
                 this.data.promptObject.active = false;
 
@@ -3318,7 +3321,7 @@ class Engine {
                 let seen = []
                 sceneData[this.data.scene].clickboxes.concat(this.globalClickboxes).filter(c => c.active).forEach(c => {
                     const bb = c.getBounds(bounds);
-                    if(Maths.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
+                    if(Collision.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
                         document.body.style.cursor = c.cursor;
                         if(c.extraData.hoverFn != null) c.extraData.hoverFn(this)
                         if(!this.data.currentClickboxes.includes(c.id)) this.data.currentClickboxes.push(c.id);
@@ -3335,7 +3338,7 @@ class Engine {
             if(!this.data.blockClickboxes) {
                 this.globalClickboxes.filter(c => c.active).forEach(c => {
                     const bb = c.getBounds(bounds);
-                    if(Maths.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
+                    if(Collision.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
                         document.body.style.cursor = c.cursor;
                     }
                 });
@@ -3346,7 +3349,7 @@ class Engine {
             if(mousePos.x < 0 || mousePos.x > bounds.w) return
             this.physics.simulation.physicsObjects.forEach(o => {
                 const pos = o.pos.xyAdd(bounds.x, bounds.y);
-                const info = Maths.SAT(pos.x, pos.y, mousePos.x, mousePos.y, getSquareAsVertices(pos, o.size, o.angle), cursor_vertices);
+                const info = Collision.SAT(pos.x, pos.y, mousePos.x, mousePos.y, getSquareAsVertices(pos, o.size, o.angle), cursor_vertices);
                 if(info) {
                     document.body.style.cursor = "pointer";
                 }
@@ -3366,7 +3369,7 @@ class Engine {
 
         this.globalClickboxes.filter(c => c.active && c.important).forEach(c => {
             const bb = c.getBounds(bounds);
-            if(Maths.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
+            if(Collision.rectRect(this.mouse.pos.x-5, this.mouse.pos.y-5, this.mouse.w, this.mouse.h, bb.x, bb.y, bb.w, bb.h)) {
                 document.body.style.cursor = c.cursor;
             }
         });

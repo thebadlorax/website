@@ -151,9 +151,7 @@ export class CardManager {
     drawCard(amt=1) {
         let drawn = [];
         for(let x = 0; x < amt; x++) {
-            /*if(this.deck.length == 0) {
-                this.shuffle();
-            };*/
+            if(this.deck.length == 0) this.shuffle();
             let c = CardManager.getRandomItem(this.deck);
             if(c == undefined) continue;
             drawn.push(c);
@@ -343,13 +341,7 @@ export class CombatScenario {
                 const y = Math.floor(i / cols);
 
                 let penalty = 0;
-
-                for (const p of placed) {
-                    penalty += Math.max(
-                        0,
-                        6 - Math.hypot(x - p.x, y - p.y)
-                    );
-                }
+                for (const p of placed) penalty += Math.max(0, 6 - Math.hypot(x - p.x, y - p.y));
 
                 return w / (1 + penalty);
             });
@@ -357,7 +349,7 @@ export class CombatScenario {
             const index = CombatScenario.weightedRandomIndex(adjusted);
 
             const x = index % cols;
-            const y = Math.floor(index / cols);
+            const y = Math.floor(index / rows);
 
             placed.push({card, x: x*gridSize, y: y*gridSize});
         }
@@ -416,9 +408,8 @@ export class CombatScenario {
     }
 
     onProjectileCollision(proj) {
-        if(this.iframes == 0) {
-            this.damage();
-        }
+        if(this.iframes != 0) return;
+        this.damage();
     }
 }
 
@@ -428,6 +419,8 @@ export class CombatManager {
     constructor(cm, engine) {
         this.engine = engine;
         this.cardManager = cm;
+
+        this.cardDraw = 5;
         this.setupVariables();
         
         setTimeout(() => { this.debug.buttons[0].onClick(); }, 500);
@@ -604,12 +597,10 @@ export class CombatManager {
     
         const hover = this.combatVariables.hand_hover;
 
-        const spread =
-            (card_size.w * 0.65) +
-            ((card_size.w * 1.3) - (card_size.w * 0.65)) * hover;
+        const spread = (card_size.w * 0.65) + ((card_size.w * 1.3) - (card_size.w * 0.65)) * hover;
 
         const curve = 10 - (6 * hover);
-        const angleSpread = 0.12 - (0.07 * hover);
+        const angleSpread = 0.12 - (0.07 * hover) //+ count*0.05;
         const lift = -30 * hover;
         const offset = index - center;
         const loweredY = (this.engine.camera.height*0.15) * (1 - hover);
@@ -909,7 +900,7 @@ export class CombatManager {
             ctx.fillText(
                 `EDITOR MODE (time is paused)`,
                 x,
-                y
+                y-80
             );
         }
 
@@ -2101,8 +2092,8 @@ export class CombatManager {
     }
 
     onTurnCompletion() {
-        this.cardManager.drawCard(5);
-        this.scenario.cardManager.drawCard(5);
+        this.cardManager.drawCard(this.cardDraw);
+        this.scenario.cardManager.drawCard(this.scenario.cardDraw);
     }
 
     reset(scenario) {

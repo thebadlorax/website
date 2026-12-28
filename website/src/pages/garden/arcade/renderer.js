@@ -648,13 +648,8 @@ export class MenuUIElement {
         let t = (mouseX - x) / w;
         t = Math.max(0, Math.min(1, t));
     
-        let value =
-            this.data.min +
-            t * (this.data.max - this.data.min);
-    
-        value =
-            Math.round(value / this.data.step) *
-            this.data.step;
+        let value = this.data.min + t * (this.data.max - this.data.min);
+        value = Math.round(value / this.data.step) * this.data.step;
 
         if(this.data.progress != value) { 
             this.data.progress = value;
@@ -1023,7 +1018,7 @@ export class MenuRegistry {
     }
 
     _setup() {
-
+        const v = ArcadeEngine.getVersion();
         const em = this.MENUS.escape_menu;
         const close_menu = () => {
             em.submenus.forEach(m => m.visible = false);
@@ -1032,6 +1027,7 @@ export class MenuRegistry {
             em.submenus.forEach(m => m.UIElements.filter(e => e.type == "textbutton").forEach(e => e.data.strokeColor = "black"))
         }
         em.createUIElement(0.45, 0.01, 0.1, 0.1, "text", {"text":"menu","fontSize":"25"});
+        em.createUIElement(0.7, 0.01, 0.1, 0.1, "text", {"text":`v${v[0]}.${v[1]}.${v[2]}`,"fontSize":"15"});
         let sb = em.createUIElement(0.05, 0.12, 0.9, 0.07, "textbutton", {"text":"settings"});
         sb.onclick = async () => {
             if(!sm.visible) {
@@ -1318,7 +1314,7 @@ export class MenuRegistry {
         let rpd = dsm.createUIElement(0.05, 0.62, 0.9, 0.07, "textbutton", {"text":"wipe data"});
         rpd.onclick = async () => { await em.renderer.engine.garden.wipeData(); };
         let gi = dsm.createUIElement(0.05, 0.82, 0.9, 0.07, "textbutton", {"text":"give item"});
-        gi.onclick = () => { em.renderer.engine.inventory.giveItems([{"type": prompt("type"), "data": JSON.parse(prompt("data"))}])};
+        gi.onclick = () => { em.renderer.engine.save.inventory.giveItems([{"type": prompt("type"), "data": JSON.parse(prompt("data"))}])};
         let wc = dsm.createUIElement(0.05, 0.92, 0.9, 0.05, "textbutton", {"text":"win combat"});
         wc.onclick = () => { em.renderer.engine.combat.onWin(); };
         
@@ -1351,7 +1347,6 @@ export class MenuRegistry {
             eng.exit(true)
         }
 
-        const v = ArcadeEngine.getVersion();
         mm.createUIElement(0, 0, 0.08, 0.1, "text", {"text":`v${v[0]}.${v[1]}.${v[2]}`,"fontSize":"25"});
     };
 };

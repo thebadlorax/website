@@ -174,8 +174,6 @@ class Engine {
     
                 if (this.get(x, y) == 0) continue;
 
-                
-
                 switch(c) {
                     case 1: {
                         ctx.fillStyle = "rgba(194, 178, 128, 1)"
@@ -223,7 +221,6 @@ class Engine {
         this.velocity = new Float32Array(this.gridWidth * this.gridHeight);
     }
 }
-
 
 const c = document.getElementById("canvas");
 c.width = window.innerWidth;
