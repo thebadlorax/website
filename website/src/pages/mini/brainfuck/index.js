@@ -21,12 +21,12 @@ class BrainfuckProgramSteppable extends BrainfuckProgram {
         }
     }
 
-    run() {
+    run(max_cycles=BrainfuckProgram.MAXIMUM_CYCLES) {
         let cycles = 0;
         while(this.inst_pointer < this.prog.length) {
             this.execute(this.prog[this.inst_pointer]);
             cycles++;
-            if(cycles > BrainfuckProgram.MAXIMUM_CYCLES) {
+            if(cycles > max_cycles) {
                 console.warn("max cycles hit")
                 break;
             }
@@ -77,9 +77,7 @@ class Engine {
 
     init() {
         window.addEventListener("resize", () => this.resize());
-        window.addEventListener("mousemove", (e) => {
-            this.mousePos.xySetIp(e.clientX, e.clientY);
-        });
+        window.addEventListener("mousemove", (e) => this.mousePos.xySetIp(e.clientX, e.clientY));
         window.addEventListener("mousedown", () => this.onClick());
         window.addEventListener("mouseup", () => this.onRelease());
 
@@ -112,14 +110,29 @@ class Engine {
                     this.bf.execute(","); break;
                 }
                 case "u": {
-                    const p = prompt("run program:"); if(!p) break;
-                    if(p[0] == "c") this.bf = new BrainfuckProgramSteppable(this.bf.prog.join(""));
+                    let p = prompt("run program:"); if(!p) break;
+                    let max_cycles = null;
+                    if(p[0] == "c") {
+                        this.bf = new BrainfuckProgramSteppable(this.bf.prog.join(""));
+                        p = p.slice(1);
+                    }
+                    if(p[0] == "l") {
+                        const match = p.match(/l*(\d+)/);
+                        const num = match ? Number(match[1]) : null;
+                        max_cycles = num;
+                        p = p.slice(1);
+                    }
+
                     this.bf.changeProgram(p);
-                    this.bf.run();
+                    this.bf.run(max_cycles ?? BrainfuckProgram.MAXIMUM_CYCLES);
                     break;
                 }
                 case "c": {
                     this.bf = new BrainfuckProgramSteppable(this.bf.prog.join(""));
+                    break;
+                }
+                case "h": {
+                    window.open(`/mini/brainfuck/help.txt`, '_blank', 'noopener,noreferrer');
                     break;
                 }
             }
@@ -216,6 +229,8 @@ class Engine {
             ctx.fillStyle = "white";
             ctx.font = `${width*0.02}px Arial`;
             ctx.fillText(`output: ${bf.log.map(n => this.renderAsAscii ? String.fromCharCode(n) : n).join(this.renderAsAscii ? "" : ", ")}`, width*0.02+(box_size), (height-box_size*0.8)+(box_size*0.35));
+            ctx.font = `${width*0.02}px Arial`;
+            ctx.fillText(`press h for help`, width*0.02, (height-box_size*1));
         }
     }
 

@@ -1,0 +1,16 @@
+keyboard controls work (the actual commands from bf but also wasd and arrows)
+    c -> resets everything
+    u -> run a program
+    h -> open this :)
+programs can be *prefixed!!!!* with both:
+    c -> clear the tape before starting (default behavior is that it wont)
+    l[number] -> set the maximum cycle count for that programs
+so cl100+[>+] would (in order)
+    1) clear the tape and reset instruction pointer
+    2) set the max loops to 100
+    3) run +[>+]
+this is a good example to see the max loops working, try it w/o the max loops flag
+
+putting these characters anywhere but the start results in them being treated like comments
+
+the tape wraps around
