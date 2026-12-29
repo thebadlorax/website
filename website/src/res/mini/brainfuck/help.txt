@@ -1,6 +1,7 @@
 keyboard controls work (the actual commands from bf but also wasd and arrows)
     c -> resets everything
     u -> run a program
+    j -> jump to location on tape
     h -> open this :)
 programs can be *prefixed!!!!* with both:
     c -> clear the tape before starting (default behavior is that it wont)

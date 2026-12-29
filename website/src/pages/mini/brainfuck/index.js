@@ -135,6 +135,18 @@ class Engine {
                     window.open(`/mini/brainfuck/help.txt`, '_blank', 'noopener,noreferrer');
                     break;
                 }
+                case "j": {
+                    try {
+                        const i = Number(prompt("location to jump to:"));
+                        if(i < 0 || i > BrainfuckProgram.BYTES_LENGTH) {
+                            console.warn("out of bounds jump");
+                            break;
+                        }
+                        this.bf.data_pointer = i;
+                    } catch {
+                        console.warn("invaid location provided to jump to")
+                    }; break;
+                }
             }
         })
     }
